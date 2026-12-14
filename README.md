@@ -1,2 +1,25 @@
-# hoy-no-circula
-Aviso de Hoy No Circula CDMX por placa y holograma
+# ¿Circulo mañana? · Hoy No Circula CDMX
+
+App web gratuita: pones la terminación de tu placa y tu holograma y te dice si circulas hoy, mañana y los próximos días. También te avisa la víspera si no circulas, por calendario o por contingencia ambiental.
+
+**App:** https://gabmexi.github.io/hoy-no-circula/
+
+## Cómo funciona
+
+- `index.html`, `app.js`, `reglas.js`: la app (PWA). Tus datos se quedan en tu celular.
+- `reglas.js`: reglas del programa (lunes a viernes por terminación, sábados por holograma, contingencia).
+- `.github/workflows/avisos.yml`: cada 30 min, de 2 pm a 11:30 pm (hora CDMX), lee los comunicados de la CAMe, guarda la contingencia en `data/contingencia.json` y manda los avisos por [ntfy](https://ntfy.sh). El aviso normal sale a partir de las 7 pm.
+- Cada combinación de holograma y terminación tiene un tema de ntfy: `hncdmx-avisos-h1-7` (holograma 1, terminación 7). El 0 y el 00 comparten tema (`h0`). Los exentos no reciben avisos.
+
+## Capturar una contingencia a mano
+
+Si la lectura automática falla: **Actions → Avisos Hoy No Circula → Run workflow**, elige la fase (`I`, `II` o `ninguna`) y escribe las terminaciones de holograma 1 y de 0/00 que no circulan, tal como vienen en el comunicado de la CAMe. Lo capturado a mano tiene prioridad para ese día.
+
+## Pruebas
+
+```
+npm test
+DRY_RUN=1 SIN_CAME=1 HORA_AVISO=0 node scripts/avisar.js   # muestra los avisos sin mandarlos
+```
+
+Fuentes de las reglas: SEDEMA y CAMe. Ante cualquier diferencia manda lo que publique la autoridad.
