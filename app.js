@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 let auto = JSON.parse(localStorage.getItem(CLAVE) || 'null') || { digito: null, holograma: null };
 let contingencia = { activa: false };
 const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+const listo = () => auto.digito != null && !!auto.holograma;
 
 function el(tag, attrs = {}, ...hijos) {
   const e = document.createElement(tag);
@@ -17,44 +18,77 @@ function el(tag, attrs = {}, ...hijos) {
   return e;
 }
 
+// Color de engomado según la terminación.
+function engomado(d) {
+  const e = Object.values(CALENDARIO).find(c => c.digitos.includes(d));
+  return e ? e.engomado : null;
+}
+
 function guardar() { localStorage.setItem(CLAVE, JSON.stringify(auto)); pintar(); }
 
 function pintarConfig() {
+  $('configTitulo').textContent = listo() ? 'Tu auto' : 'Empieza aquí: tu auto';
   $('digitos').replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d =>
-    el('button', { type: 'button', class: 'dig', 'aria-pressed': String(auto.digito === d), onclick: () => { auto.digito = d; guardar(); } }, String(d))));
+    el('button', { type: 'button', class: 'dig', 'aria-pressed': String(auto.digito === d), 'aria-label': `Terminación ${d}, engomado ${engomado(d)}`, onclick: () => { auto.digito = d; guardar(); } },
+      String(d), el('i', { class: `c-${engomado(d)}` }))));
+  const corto = { '00': '00', '0': '0', '1': '1', '2': '2', exento: 'E' };
+  const nombre = { '00': 'Doble cero', '0': 'Cero', '1': 'Uno', '2': 'Dos', exento: 'Exento' };
   $('hologramas').replaceChildren(...HOLOGRAMAS.map(h =>
-    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(auto.holograma === h.id), onclick: () => { auto.holograma = h.id; guardar(); } }, h.nombre)));
+    el('button', { type: 'button', class: `holo ${h.id === 'exento' ? 'exento' : ''}`, 'aria-pressed': String(auto.holograma === h.id), 'aria-label': h.nombre, onclick: () => { auto.holograma = h.id; guardar(); } },
+      el('b', {}, corto[h.id]), nombre[h.id])));
+  const d = auto.digito;
+  $('placa').replaceChildren(
+    el('span', { class: `eng ${d != null ? 'c-' + engomado(d) : ''}` }),
+    el('span', {}, 'ABC·12'), el('span', { class: 'ult' }, d != null ? String(d) : '?'));
 }
 
 function pintarBanner() {
   const c = contingencia;
   const hoy = fechaCDMX(0), man = fechaCDMX(1);
   if (c.activa && (c.fecha === hoy || c.fecha === man)) {
-    $('banner').replaceChildren(el('div', { class: 'aviso alerta' },
-      el('strong', {}, `Contingencia ambiental Fase ${c.fase || 'I'}`),
+    $('banner').replaceChildren(el('div', { class: 'aviso' },
+      el('strong', {}, `⚠️ Contingencia ambiental Fase ${c.fase || 'I'}`),
       ` para el ${fechaLarga(c.fecha)}. `,
-      c.fuente && c.fuente.startsWith('https://') ? el('a', { href: c.fuente, target: '_blank', rel: 'noopener' }, 'Ver comunicado') : null));
+      c.fuente && c.fuente.startsWith('https://') ? el('a', { href: c.fuente, target: '_blank', rel: 'noopener' }, 'Ver boletín') : null));
   } else {
     $('banner').replaceChildren();
   }
 }
 
-function tarjetaDia(id, titulo, fecha) {
-  const r = consultar(fecha, auto.holograma, auto.digito, contingencia);
-  const box = $(id);
-  box.className = `estado ${id === 'hoy' ? 'chico ' : ''}${r.circula ? 'si' : 'no'}`;
+function pintarEstado() {
+  const man = fechaCDMX(1), hoy = fechaCDMX(0);
+  const r = consultar(man, auto.holograma, auto.digito, contingencia);
+  const h = consultar(hoy, auto.holograma, auto.digito, contingencia);
+  const box = $('estado');
+  box.className = `estado ${r.circula ? 'si' : 'no'}`;
+  const tags = [el('span', { class: 'tag' }, r.tipo === 'contingencia' ? '⚠️ Contingencia' : '📅 Calendario'),
+    el('span', { class: 'tag' }, auto.holograma === 'exento' ? 'Exento' : `Holograma ${auto.holograma}`),
+    el('span', { class: 'tag' }, `Terminación ${auto.digito}`)];
+  if (!r.circula) tags.push(el('span', { class: 'tag' }, '5:00 a 22:00 h'));
   box.replaceChildren(
-    el('p', { class: 'cuando' }, `${titulo} · ${fechaLarga(fecha)}`),
-    el('p', { class: 'grande' }, r.circula ? 'Sí circulas' : 'No circulas'),
-    el('p', { class: 'motivo' }, r.motivo));
+    el('div', { class: 'fila' },
+      el('div', { class: 'icono', 'aria-hidden': 'true' }, r.circula ? '✓' : '✕'),
+      el('div', {},
+        el('p', { class: 'cuando' }, `Mañana · ${fechaLarga(man)}`),
+        el('p', { class: 'grande' }, r.circula ? 'Sí circulas' : 'No circulas'))),
+    el('p', { class: 'motivo' }, r.motivo),
+    el('div', { class: 'etiquetas' }, tags),
+    el('div', { class: 'hoy' }, el('span', {}, `Hoy, ${fechaLarga(hoy)}`), el('b', {}, h.circula ? '✓ Circulas' : '✕ No circulas')));
+  box.hidden = false;
+  box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
 
 function pintarSemana() {
+  const corto = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const items = [];
-  for (let i = 2; i <= 8; i++) {
+  for (let i = 0; i < 7; i++) {
     const f = fechaCDMX(i);
     const r = consultar(f, auto.holograma, auto.digito, contingencia);
-    items.push(el('li', { class: r.circula ? 'si' : 'no' }, el('span', {}, mayus(fechaLarga(f))), el('b', {}, r.circula ? 'Circulas' : 'No circulas')));
+    const d = new Date(f + 'T12:00:00Z');
+    items.push(el('div', { class: `dia ${r.circula ? 'si' : 'no'}`, title: `${mayus(fechaLarga(f))}: ${r.circula ? 'circulas' : 'no circulas'}` },
+      el('small', {}, i === 0 ? 'Hoy' : corto[d.getUTCDay()]),
+      el('strong', {}, String(d.getUTCDate())),
+      el('span', { 'aria-label': r.circula ? 'circulas' : 'no circulas' }, r.circula ? '✓' : '✕')));
   }
   $('semana').replaceChildren(...items);
 }
@@ -98,30 +132,27 @@ function pintarAvisos() {
   const t = tema(auto.holograma, auto.digito);
   const cuerpo = $('avisosCuerpo');
   if (!t) {
-    cuerpo.replaceChildren(el('p', {}, 'Con holograma Exento no tienes restricción, ni en contingencia. No necesitas avisos.'));
+    cuerpo.replaceChildren(el('p', {}, 'Con holograma Exento no tienes restricción, ni en contingencia. No necesitas avisos. 🎉'));
     return;
   }
-  const copiar = el('button', { type: 'button', class: 'small', onclick: async () => {
-    try { await navigator.clipboard.writeText(t); copiar.textContent = 'Copiado'; } catch { copiar.textContent = 'Cópialo a mano'; }
+  const copiar = el('button', { type: 'button', class: 'btn', onclick: async () => {
+    try { await navigator.clipboard.writeText(t); copiar.textContent = '✓ Copiado'; } catch { copiar.textContent = 'Cópialo a mano'; }
   } }, 'Copiar');
   const partes = [
-    el('h3', {}, 'Notificación en tu celular (gratis)'),
-    el('ol', {},
-      el('li', {}, 'Instala la app ', el('b', {}, 'ntfy'), ' (', el('a', { href: 'https://play.google.com/store/apps/details?id=io.heckel.ntfy', target: '_blank', rel: 'noopener' }, 'Android'), ' · ', el('a', { href: 'https://apps.apple.com/app/ntfy/id1625396347', target: '_blank', rel: 'noopener' }, 'iPhone'), '). No pide cuenta.'),
-      el('li', {}, 'Toca ', el('b', {}, '+'), ' y suscríbete a este tema:'),
-    ),
-    el('div', { class: 'tema' }, el('code', {}, t), copiar),
-    el('p', { class: 'hint' }, 'Te llega la víspera a las 7 pm si no circulas por calendario, y en cuanto la CAMe anuncie una contingencia que te afecte. Si la suspenden, te avisa que sí circulas. ',
-      'También puedes recibirlo en la computadora abriendo ', el('a', { href: `https://ntfy.sh/${t}`, target: '_blank', rel: 'noopener' }, `ntfy.sh/${t}`), ' y activando las notificaciones.'),
+    el('p', { class: 'hint' }, 'Te llega la víspera a las 7 pm si no circulas, y en cuanto la CAMe anuncie una contingencia que te afecte. Si la suspenden, te avisa que sí circulas.'),
+    el('ol', { class: 'pasos' },
+      el('li', {}, 'Instala ', el('b', {}, 'ntfy'), ', gratis y sin cuenta:',
+        el('div', { class: 'tiendas' },
+          el('a', { class: 'btn sec', href: 'https://play.google.com/store/apps/details?id=io.heckel.ntfy', target: '_blank', rel: 'noopener' }, 'Android'),
+          el('a', { class: 'btn sec', href: 'https://apps.apple.com/app/ntfy/id1625396347', target: '_blank', rel: 'noopener' }, 'iPhone'))),
+      el('li', {}, 'Toca ', el('b', {}, '+'), ' y suscríbete a tu tema:', el('div', { class: 'tema' }, el('code', {}, t), copiar)),
+      el('li', {}, 'Listo. ¿En la compu? Abre ', el('a', { href: `https://ntfy.sh/${t}`, target: '_blank', rel: 'noopener' }, `ntfy.sh/${t}`), ' y activa la campanita.')),
   ];
   if (auto.holograma === '1' || auto.holograma === '2') {
     partes.push(
-      el('h3', {}, 'En tu calendario (o por correo)'),
-      el('p', {}, 'Descarga tus días de descanso y ábrelos con tu calendario. En Google Calendar puedes poner que el recordatorio te llegue por correo.'),
-      el('button', { type: 'button', class: 'small', onclick: ics }, 'Agregar a mi calendario'),
-      el('p', { class: 'hint' }, 'El calendario solo trae la regla normal. Las contingencias llegan por la notificación.'));
-  } else {
-    partes.push(el('p', { class: 'hint' }, `Con holograma ${auto.holograma} solo descansas en contingencia, así que el aviso por notificación es el que te sirve.`));
+      el('h3', {}, '📆 También en tu calendario'),
+      el('p', { class: 'hint' }, 'Descarga tus días de descanso. En Google Calendar puedes pedir que el recordatorio te llegue por correo. Solo trae la regla normal; las contingencias llegan por ntfy.'),
+      el('p', {}, el('button', { type: 'button', class: 'btn sec', onclick: ics }, 'Agregar a mi calendario')));
   }
   cuerpo.replaceChildren(...partes);
 }
@@ -129,11 +160,12 @@ function pintarAvisos() {
 function pintar() {
   pintarConfig();
   pintarBanner();
-  const listo = auto.digito != null && auto.holograma;
-  $('resultado').hidden = !listo;
-  if (!listo) return;
-  tarjetaDia('manana', 'Mañana', fechaCDMX(1));
-  tarjetaDia('hoy', 'Hoy', fechaCDMX(0));
+  const ok = listo();
+  $('estado').hidden = !ok;
+  $('semanaBox').hidden = !ok;
+  $('avisos').hidden = !ok;
+  if (!ok) return;
+  pintarEstado();
   pintarSemana();
   pintarAvisos();
 }
