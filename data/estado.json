@@ -1,9 +1,5 @@
 {
-  "fecha": "2026-12-14",
-  "enviados": {
-    "hncdmx-avisos-h1-5": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
-    "hncdmx-avisos-h1-6": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
-    "hncdmx-avisos-h2-5": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
-    "hncdmx-avisos-h2-6": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo)."
-  }
+  "fecha": "2026-12-15",
+  "enviados": {},
+  "recordatorios": {}
 }
