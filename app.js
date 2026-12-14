@@ -1,4 +1,4 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js';
+import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=3';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
@@ -181,4 +181,4 @@ async function cargarContingencia() {
 pintar();
 cargarContingencia();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) cargarContingencia(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
