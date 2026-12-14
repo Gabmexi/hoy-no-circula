@@ -23,3 +23,9 @@ DRY_RUN=1 SIN_CAME=1 HORA_AVISO=0 node scripts/avisar.js   # muestra los avisos 
 ```
 
 Fuentes de las reglas: SEDEMA y CAMe. Ante cualquier diferencia manda lo que publique la autoridad.
+
+## Licencia y crédito
+
+Código abierto bajo la [licencia MIT](LICENSE): puedes usarlo, copiarlo y modificarlo, siempre que conserves el aviso de autoría.
+
+Hecho por Gabriel · [@TheGabmexi](https://www.youtube.com/@TheGabmexi) en YouTube y [TikTok](https://www.tiktok.com/@thegabmexi).
