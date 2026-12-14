@@ -13,7 +13,6 @@ const RUTA_EST = new URL('../data/estado.json', import.meta.url);
 
 const leer = async (ruta, def) => { try { return JSON.parse(await readFile(ruta, 'utf8')); } catch { return def; } };
 const guardar = (ruta, obj) => writeFile(ruta, JSON.stringify(obj, null, 2) + '\n');
-const sumarDia = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const lista = s => (s || '').match(/\d/g)?.map(Number) ?? null;
 
 const ahora = new Date();
@@ -21,6 +20,7 @@ const manana = fechaCDMX(1, ahora);
 const hora = horaCDMX(ahora);
 
 let cont = await leer(RUTA_CONT, { activa: false });
+let errorCAMe = null;
 
 // 1) Contingencia: captura manual o lectura de la CAMe.
 const manual = (process.env.MANUAL_FASE || '').trim();
@@ -34,14 +34,15 @@ if (manual) {
   try {
     const info = await ultimoComunicado();
     console.log('Último comunicado de la CAMe:', info);
-    // Un comunicado de hoy aplica para mañana. Uno sin fecha se toma como de hoy.
-    const aplica = info && (info.fecha ? sumarDia(info.fecha, 1) : manana);
+    // `info.fecha` es el día al que aplica lo que dice el comunicado.
+    const aplica = info?.fecha;
     if (info && aplica === manana && !(cont.fuente === 'manual' && cont.fecha === manana)) {
       cont = info.estado === 'activa'
         ? { activa: true, fase: info.fase, fecha: manana, h1: info.h1, h0: info.h0, fuente: info.url, actualizado: ahora.toISOString() }
         : { activa: false, fecha: manana, fuente: info.url, actualizado: ahora.toISOString() };
     }
   } catch (e) {
+    errorCAMe = e;
     console.warn('No pude leer la CAMe:', e.message);
   }
 }
@@ -80,3 +81,9 @@ for (const [, holo, nombre] of grupos) {
 }
 await guardar(RUTA_EST, estado);
 console.log(`Mañana ${manana}, hora CDMX ${hora.toFixed(2)}: ${enviados} avisos.`);
+
+// Si no se pudo leer la CAMe, la corrida queda en rojo para que GitHub avise por correo al dueño del repo.
+if (errorCAMe) {
+  console.error(`::error::No se pudo leer la CAMe: ${errorCAMe.message}`);
+  process.exitCode = 1;
+}
