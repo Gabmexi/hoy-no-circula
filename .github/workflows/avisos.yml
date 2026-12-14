@@ -4,8 +4,7 @@ on:
   schedule:
     # A los :15 y :45 de 2:15 pm a 11:45 pm hora de la CDMX (UTC-6).
     # El aviso de la víspera sale en la corrida de las 8:15 pm y el recordatorio en la de las 11:15 pm.
-    - cron: '15,45 20-23 * * *'
-    - cron: '15,45 0-5 * * *'
+    - cron: '15,45 0-5,20-23 * * *'
   workflow_dispatch:
     inputs:
       fase:
