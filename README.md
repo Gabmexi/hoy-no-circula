@@ -8,7 +8,7 @@ App web gratuita: pones la terminación de tu placa y tu holograma y te dice si 
 
 - `index.html`, `app.js`, `reglas.js`: la app (PWA). Tus datos se quedan en tu celular.
 - `reglas.js`: reglas del programa (lunes a viernes por terminación, sábados por holograma, contingencia).
-- `.github/workflows/avisos.yml`: cada 30 min, de 2 pm a 11:30 pm (hora CDMX), lee los boletines de la CAMe en gob.mx (solo cuentan los que dicen "Mañana … deberán suspender su circulación" o "se suspende"), guarda la contingencia en `data/contingencia.json` y manda los avisos por [ntfy](https://ntfy.sh). El aviso normal sale a partir de las 7 pm. Si no puede leer la CAMe, la corrida queda en rojo y GitHub te avisa por correo.
+- `.github/workflows/avisos.yml`: cada 30 min (a los :15 y :45), de 2:15 pm a 11:45 pm (hora CDMX), lee los boletines de la CAMe en gob.mx (solo cuentan los que dicen "Mañana … deberán suspender su circulación" o "se suspende"), guarda la contingencia en `data/contingencia.json` y manda los avisos por [ntfy](https://ntfy.sh). El aviso de la víspera sale a las 8:15 pm (ya con el boletín de las 8 pm), los cambios posteriores al momento, y a las 11 pm un recordatorio solo a quien no circula. Si no puede leer la CAMe, la corrida queda en rojo y GitHub te avisa por correo.
 - Cada combinación de holograma y terminación tiene un tema de ntfy: `hncdmx-avisos-h1-7` (holograma 1, terminación 7). El 0 y el 00 comparten tema (`h0`). Los exentos no reciben avisos.
 
 ## Capturar una contingencia a mano

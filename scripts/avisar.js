@@ -7,7 +7,8 @@ import { ultimoComunicado } from './came.js';
 const NTFY = process.env.NTFY_URL || 'https://ntfy.sh';
 const APP = process.env.APP_URL || 'https://gabmexi.github.io/hoy-no-circula/';
 const SECO = process.env.DRY_RUN === '1';
-const HORA_AVISO = Number(process.env.HORA_AVISO || 19); // aviso normal desde las 7 pm
+const HORA_AVISO = Number(process.env.HORA_AVISO || 20.25); // aviso de la víspera desde las 8:15 pm (después del boletín de las 8 pm)
+const HORA_RECORDATORIO = Number(process.env.HORA_RECORDATORIO || 23); // recordatorio a las 11 pm, solo a quien no circula
 const RUTA_CONT = new URL('../data/contingencia.json', import.meta.url);
 const RUTA_EST = new URL('../data/estado.json', import.meta.url);
 
@@ -50,7 +51,8 @@ await guardar(RUTA_CONT, cont);
 
 // 2) Avisos para mañana.
 let estado = await leer(RUTA_EST, {});
-if (estado.fecha !== manana) estado = { fecha: manana, enviados: {} };
+if (estado.fecha !== manana) estado = { fecha: manana, enviados: {}, recordatorios: {} };
+estado.recordatorios ??= {};
 
 const grupos = [['h0', '0', 'Holograma 0 y 00'], ['h1', '1', 'Holograma 1'], ['h2', '2', 'Holograma 2']];
 let enviados = 0;
@@ -60,7 +62,7 @@ for (const [, holo, nombre] of grupos) {
     const r = consultar(manana, holo, d, cont);
     const previo = estado.enviados[t];
     let msg = null;
-    if (!r.circula && previo !== r.motivo && (hora >= HORA_AVISO || r.tipo === 'contingencia')) {
+    if (!r.circula && previo !== r.motivo && hora >= HORA_AVISO) {
       msg = {
         title: r.tipo === 'contingencia' ? '⚠️ Contingencia: mañana no circulas' : '🚫 Mañana no circulas',
         message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${nombre}, terminación ${d}.\n${r.motivo}`,
@@ -71,7 +73,16 @@ for (const [, holo, nombre] of grupos) {
     } else if (r.circula && previo && previo !== 'circula') {
       msg = { title: '✅ Cambio: mañana sí circulas', message: `${fechaLarga(manana)}. ${nombre}, terminación ${d}.\n${r.motivo}`, priority: 3, tags: ['car'] };
       estado.enviados[t] = 'circula';
+    } else if (!r.circula && hora >= HORA_RECORDATORIO && !estado.recordatorios[t]) {
+      msg = {
+        title: '⏰ Recordatorio: mañana no circulas',
+        message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${nombre}, terminación ${d}.\n${r.motivo}`,
+        priority: 3,
+        tags: ['car'],
+      };
     }
+    // Quien recibe cualquier aviso después de las 11 pm ya no necesita el recordatorio.
+    if (msg && hora >= HORA_RECORDATORIO) estado.recordatorios[t] = true;
     if (!msg) continue;
     enviados++;
     if (SECO) { console.log(`[prueba] ${t}: ${msg.title} | ${msg.message}`); continue; }
