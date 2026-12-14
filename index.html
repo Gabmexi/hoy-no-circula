@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>¿Circulo mañana? · Hoy No Circula CDMX</title>
 <meta name="description" content="Pon la terminación de tu placa y tu holograma y entérate si mañana no circulas, por calendario o por contingencia ambiental.">
-<meta name="theme-color" content="#7A1F3D">
+<meta name="theme-color" content="#5B1530">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,39 +13,44 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main class="wrap">
-  <header class="top">
-    <h1>¿Circulo mañana?</h1>
-    <p class="sub">Hoy No Circula · Ciudad de México</p>
-  </header>
+<header class="hero">
+  <div class="hero-in">
+    <img class="logo" src="icon-192.png" alt="" width="44" height="44">
+    <div>
+      <h1>¿Circulo mañana?</h1>
+      <p>Hoy No Circula · Ciudad de México</p>
+    </div>
+  </div>
+</header>
 
+<main class="wrap">
   <div id="banner"></div>
+  <section id="estado" class="estado" hidden></section>
+  <section id="semanaBox" class="card" hidden>
+    <h2>Tu semana</h2>
+    <div class="semana" id="semana"></div>
+  </section>
 
   <section class="card" id="config">
-    <h2>Tu auto</h2>
+    <div class="card-head">
+      <h2 id="configTitulo">Tu auto</h2>
+      <div class="placa" id="placa" aria-hidden="true"></div>
+    </div>
     <p class="label">Último número de tu placa</p>
     <div class="digitos" id="digitos"></div>
     <p class="hint">Si tu placa tiene dos grupos de números, usa el último del primer grupo. Si solo tiene letras, descansa los viernes (elige 9 o 0).</p>
     <p class="label">Holograma de verificación</p>
-    <div class="chips" id="hologramas"></div>
+    <div class="hologramas" id="hologramas"></div>
   </section>
 
-  <section id="resultado" hidden>
-    <div class="estado" id="manana"></div>
-    <div class="estado chico" id="hoy"></div>
-    <section class="card">
-      <h2>Próximos días</h2>
-      <ul class="semana" id="semana"></ul>
-    </section>
-    <section class="card" id="avisos">
-      <h2>Recibe el aviso un día antes</h2>
-      <div id="avisosCuerpo"></div>
-    </section>
+  <section class="card" id="avisos" hidden>
+    <h2>🔔 Que te avisen un día antes</h2>
+    <div id="avisosCuerpo"></div>
   </section>
 
   <footer class="pie">
-    <p>Horario de restricción: 5:00 a 22:00 h. Las contingencias se leen de los comunicados de la <a href="https://www.gob.mx/comisionambiental" rel="noopener" target="_blank">CAMe</a>; ante cualquier duda, manda lo que diga la CAMe o <a href="https://www.aire.cdmx.gob.mx/" rel="noopener" target="_blank">aire.cdmx.gob.mx</a>.</p>
-    <p>Esta app no guarda tu placa: todo se queda en tu celular.</p>
+    <p>Restricción de 5:00 a 22:00 h. Las contingencias se leen de los boletines oficiales de la <a href="https://www.gob.mx/comisionambiental/archivo/prensa" rel="noopener" target="_blank">CAMe</a>; ante cualquier duda manda lo que diga la autoridad.</p>
+    <p>🔒 Tu placa no sale de tu celular.</p>
   </footer>
 </main>
 <script type="module" src="app.js"></script>
