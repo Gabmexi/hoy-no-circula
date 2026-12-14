@@ -1,0 +1,40 @@
+:root{--vino:#7A1F3D;--fondo:#F7F4F0;--tinta:#1F1B1D;--gris:#6B6366;--si:#1E7A4C;--si-f:#E6F4EC;--no:#B3261E;--no-f:#FCE8E6;--borde:#E4DED8}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+.top h1{margin:8px 0 0;font-size:28px;color:var(--vino);letter-spacing:-.02em}
+.sub{margin:2px 0 16px;color:var(--gris)}
+.card{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:16px;margin:12px 0}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:16px 0 6px}
+.label{font-weight:600;margin:12px 0 8px}
+.hint{color:var(--gris);font-size:13.5px;margin:8px 0 0}
+.digitos{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+button{font:inherit;cursor:pointer;border:1px solid var(--borde);background:#fff;color:var(--tinta);border-radius:12px}
+.dig{height:52px;font-size:22px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:999px}
+button[aria-pressed="true"]{background:var(--vino);border-color:var(--vino);color:#fff}
+button:focus-visible{outline:3px solid #E8A33D;outline-offset:2px}
+.small{padding:8px 14px;font-weight:600;background:var(--vino);border-color:var(--vino);color:#fff}
+.estado{border-radius:18px;padding:18px;margin:12px 0;border:1px solid transparent}
+.estado.si{background:var(--si-f);border-color:#BFE3CE}
+.estado.no{background:var(--no-f);border-color:#F4C2BD}
+.cuando{margin:0;color:var(--gris);font-weight:600}
+.grande{margin:4px 0;font-size:34px;font-weight:800;letter-spacing:-.02em}
+.si .grande{color:var(--si)}.no .grande{color:var(--no)}
+.motivo{margin:0}
+.estado.chico{padding:12px 16px}.chico .grande{font-size:22px}
+.semana{list-style:none;margin:0;padding:0}
+.semana li{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--borde)}
+.semana li:first-child{border-top:0}
+
+.semana .si b{color:var(--si)}.semana .no b{color:var(--no)}
+.tema{display:flex;gap:8px;align-items:center;background:var(--fondo);border-radius:12px;padding:10px 12px}
+.tema code{flex:1;font-size:15px;word-break:break-all}
+ol{padding-left:20px;margin:6px 0}
+.aviso{border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.alerta{background:#FFF3D6;border:1px solid #F0C96B}
+a{color:var(--vino)}
+.pie{color:var(--gris);font-size:13px;margin-top:20px}

@@ -1,0 +1,54 @@
+name: Avisos Hoy No Circula
+
+on:
+  schedule:
+    # Cada 30 min de 2:00 pm a 11:30 pm hora de la CDMX (UTC-6).
+    - cron: '*/30 20-23 * * *'
+    - cron: '*/30 0-5 * * *'
+  workflow_dispatch:
+    inputs:
+      fase:
+        description: 'Contingencia para mañana (déjalo vacío para leer la CAMe)'
+        type: choice
+        options: ['', 'ninguna', 'I', 'II']
+        default: ''
+      h1:
+        description: 'Holograma 1: terminaciones que NO circulan (ej. 2,4,6,7,8,0)'
+        required: false
+      h0:
+        description: 'Holograma 0 y 00: terminaciones que NO circulan (ej. 7,8)'
+        required: false
+      fecha:
+        description: 'Fecha AAAA-MM-DD (vacío = mañana)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Revisar contingencia y mandar avisos
+        env:
+          MANUAL_FASE: ${{ inputs.fase }}
+          MANUAL_H1: ${{ inputs.h1 }}
+          MANUAL_H0: ${{ inputs.h0 }}
+          MANUAL_FECHA: ${{ inputs.fecha }}
+        run: node scripts/avisar.js
+      - name: Guardar estado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet || (git commit -m "Actualiza contingencia y avisos" && git push)
