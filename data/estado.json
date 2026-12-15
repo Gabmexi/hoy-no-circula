@@ -1,5 +1,10 @@
 {
   "fecha": "2026-12-15",
-  "enviados": {},
+  "enviados": {
+    "hncdmx-avisos-h1-7": "Los martes no circulan las placas con terminación 7 y 8 (engomado rosa).",
+    "hncdmx-avisos-h1-8": "Los martes no circulan las placas con terminación 7 y 8 (engomado rosa).",
+    "hncdmx-avisos-h2-7": "Los martes no circulan las placas con terminación 7 y 8 (engomado rosa).",
+    "hncdmx-avisos-h2-8": "Los martes no circulan las placas con terminación 7 y 8 (engomado rosa)."
+  },
   "recordatorios": {}
 }
