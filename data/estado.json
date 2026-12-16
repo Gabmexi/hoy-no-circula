@@ -1,5 +1,10 @@
 {
   "fecha": "2026-12-16",
-  "enviados": {},
+  "enviados": {
+    "hncdmx-avisos-h1-3": "Los miércoles no circulan las placas con terminación 3 y 4 (engomado rojo).",
+    "hncdmx-avisos-h1-4": "Los miércoles no circulan las placas con terminación 3 y 4 (engomado rojo).",
+    "hncdmx-avisos-h2-3": "Los miércoles no circulan las placas con terminación 3 y 4 (engomado rojo).",
+    "hncdmx-avisos-h2-4": "Los miércoles no circulan las placas con terminación 3 y 4 (engomado rojo)."
+  },
   "recordatorios": {}
 }
