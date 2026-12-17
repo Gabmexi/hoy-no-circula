@@ -20,6 +20,28 @@ export const CALENDARIO = {
   5: { digitos: [9, 0], engomado: 'azul' },
 };
 
+// Situación del auto. Fuente: Programa de Verificación Vehicular 2.º semestre 2026
+// (Gaceta Oficial CDMX, 1 de julio de 2026, numerales 4.22, 4.23, 5.1.2 y 8.6.1.1).
+export const SITUACIONES = [
+  { id: 'verificado', nombre: 'Verificado', desc: 'Con holograma vigente' },
+  { id: 'sin-verificar', nombre: 'Sin verificar', desc: 'Vencida, rechazada o auto nuevo que pasó los 180 días' },
+  { id: 'permiso', nombre: 'Permiso para circular', desc: 'Permiso provisional, sin placas' },
+  { id: 'foraneo', nombre: 'Placas de otro estado', desc: 'O extranjeras, sin holograma ni Pase Turístico' },
+  { id: 'pase', nombre: 'Pase Turístico', desc: 'Vigente, para placas de otro estado' },
+];
+
+// Con qué holograma se trata el auto según su situación.
+export function hologramaEfectivo(situacion, holograma) {
+  if (!situacion || situacion === 'verificado') return holograma;
+  if (situacion === 'pase') return 'pase';
+  return '2';
+}
+
+// El permiso provisional no tiene placa: descansa los viernes, como terminación 9 y 0.
+export function digitoEfectivo(situacion, digito) {
+  return situacion === 'permiso' ? 9 : digito;
+}
+
 export const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -95,6 +117,7 @@ export function reglaContingencia(c, fecha, holograma, digito) {
   const fase = c.fase || 'I';
   const d = Number(digito);
   const g = grupo(holograma);
+  if (holograma === 'pase') return { circula: false, seguro: true, motivo: `Contingencia ambiental Fase ${fase}: el Pase Turístico no vale en contingencia; no circulas, igual que el holograma 2.` };
   if (!g) return { circula: true, seguro: true, motivo: `Hay contingencia Fase ${fase}, pero los vehículos exentos no tienen restricción.` };
   if (g === 'h2') return { circula: false, seguro: true, motivo: `Contingencia ambiental Fase ${fase}: no circula ningún holograma 2.` };
   const lista = g === 'h1' ? c.h1 : c.h0;
@@ -107,13 +130,37 @@ export function reglaContingencia(c, fecha, holograma, digito) {
   return { circula: true, seguro: true, motivo: `Hay contingencia Fase ${fase}, pero tu terminación no está en la lista de restricción.` };
 }
 
-// Resultado combinado para una fecha.
-export function consultar(fecha, holograma, digito, contingencia) {
-  const normal = reglaNormal(fecha, holograma, digito);
+// Restricción de lunes a viernes de 5:00 a 11:00 (foráneos sin pase y permiso provisional).
+const MATUTINA = {
+  foraneo: { dias: [1, 2, 3, 4, 5], motivo: 'Con placas de otro estado y sin Pase Turístico no circulas de lunes a viernes de 5:00 a 11:00. Después de las 11:00 sí.' },
+  permiso: { dias: [1, 2, 3, 4], motivo: 'Con permiso provisional no circulas de lunes a jueves de 5:00 a 11:00. Después de las 11:00 sí.' },
+};
+const PREFIJO = {
+  'sin-verificar': 'Sin verificación vigente circulas como holograma 2. ',
+  permiso: '',
+  foraneo: 'Sin holograma ni Pase Turístico circulas como holograma 2. ',
+};
+
+// Regla normal según la situación del auto.
+export function reglaSituacion(fecha, situacion, holograma, digito) {
+  if (situacion === 'pase') return { circula: true, motivo: 'Con Pase Turístico vigente no aplica el Hoy No Circula (salvo contingencia).' };
+  const r = reglaNormal(fecha, hologramaEfectivo(situacion, holograma), digitoEfectivo(situacion, digito));
+  if (!(situacion in PREFIJO)) return r;
+  const m = MATUTINA[situacion];
+  if (r.circula && m && m.dias.includes(partes(fecha).dia)) return { circula: true, parcial: true, motivo: m.motivo };
+  if (situacion === 'permiso' && !r.circula) return { ...r, motivo: 'El permiso provisional cuenta como holograma 2: no circula los viernes ni ningún sábado.' };
+  return { ...r, motivo: PREFIJO[situacion] + r.motivo };
+}
+
+// Resultado combinado para una fecha. `parcial` = no circula de 5:00 a 11:00.
+export function consultar(fecha, holograma, digito, contingencia, situacion = 'verificado') {
+  const normal = reglaSituacion(fecha, situacion, holograma, digito);
+  holograma = hologramaEfectivo(situacion, holograma);
+  digito = digitoEfectivo(situacion, digito);
   const cont = reglaContingencia(contingencia, fecha, holograma, digito);
   if (!normal.circula) return { circula: false, tipo: 'normal', motivo: normal.motivo, contingencia: !!cont };
   if (cont && !cont.circula) return { circula: false, tipo: 'contingencia', motivo: cont.motivo, seguro: cont.seguro, contingencia: true };
-  return { circula: true, tipo: cont ? 'contingencia' : 'normal', motivo: cont ? cont.motivo : normal.motivo, contingencia: !!cont };
+  return { circula: true, parcial: !!normal.parcial, tipo: cont ? 'contingencia' : 'normal', motivo: cont ? `${normal.parcial ? normal.motivo + ' ' : ''}${cont.motivo}` : normal.motivo, contingencia: !!cont };
 }
 
 // Tema de ntfy para una combinación.
