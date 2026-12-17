@@ -1,15 +1,5 @@
 {
-  "fecha": "2026-12-17",
-  "enviados": {
-    "hncdmx-avisos-h1-1": "Los jueves no circulan las placas con terminación 1 y 2 (engomado verde).",
-    "hncdmx-avisos-h1-2": "Los jueves no circulan las placas con terminación 1 y 2 (engomado verde).",
-    "hncdmx-avisos-h2-1": "Los jueves no circulan las placas con terminación 1 y 2 (engomado verde).",
-    "hncdmx-avisos-h2-2": "Los jueves no circulan las placas con terminación 1 y 2 (engomado verde)."
-  },
-  "recordatorios": {
-    "hncdmx-avisos-h1-1": true,
-    "hncdmx-avisos-h1-2": true,
-    "hncdmx-avisos-h2-1": true,
-    "hncdmx-avisos-h2-2": true
-  }
+  "fecha": "2026-12-18",
+  "enviados": {},
+  "recordatorios": {}
 }
