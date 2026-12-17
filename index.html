@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="hero">
@@ -36,11 +36,18 @@
       <h2 id="configTitulo">Tu auto</h2>
       <div class="placa" id="placa" aria-hidden="true"></div>
     </div>
+    <p class="label">Situación del auto</p>
+    <div class="situaciones" id="situaciones"></div>
+    <div id="digitosBox">
     <p class="label">Último número de tu placa</p>
     <div class="digitos" id="digitos"></div>
     <p class="hint">Si tu placa tiene dos grupos de números, usa el último del primer grupo. Si solo tiene letras, descansa los viernes (elige 9 o 0).</p>
+    </div>
+    <div id="hologramasBox">
     <p class="label">Holograma de verificación</p>
     <div class="hologramas" id="hologramas"></div>
+    <p class="hint">¿Auto nuevo? Tienes 180 días desde la tarjeta de circulación para verificar; si se pasan, elige «Sin verificar».</p>
+    </div>
   </section>
 
   <section class="card" id="avisos" hidden>
@@ -49,11 +56,11 @@
   </section>
 
   <footer class="pie">
-    <p>Restricción de 5:00 a 22:00 h. Las contingencias se leen de los boletines oficiales de la <a href="https://www.gob.mx/comisionambiental/archivo/prensa" rel="noopener" target="_blank">CAMe</a>; ante cualquier duda manda lo que diga la autoridad.</p>
+    <p>Restricción de 5:00 a 22:00 h. Reglas por situación según el Programa de Verificación Vehicular (Gaceta Oficial CDMX, 1 jul 2026). Las contingencias se leen de los boletines oficiales de la <a href="https://www.gob.mx/comisionambiental/archivo/prensa" rel="noopener" target="_blank">CAMe</a>; ante cualquier duda manda lo que diga la autoridad.</p>
     <p>🔒 Tu placa no sale de tu celular.</p>
     <p>Hecho por <a href="https://www.youtube.com/@TheGabmexi" rel="noopener" target="_blank">@TheGabmexi</a> · <a href="https://github.com/Gabmexi/hoy-no-circula" rel="noopener" target="_blank">Código abierto (MIT)</a></p>
   </footer>
 </main>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

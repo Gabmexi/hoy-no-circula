@@ -1,11 +1,18 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=4';
+import { HOLOGRAMAS, SITUACIONES, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO, hologramaEfectivo, digitoEfectivo } from './reglas.js?v=5';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
 let auto = JSON.parse(localStorage.getItem(CLAVE) || 'null') || { digito: null, holograma: null };
+auto.situacion ||= 'verificado';
 let contingencia = { activa: false };
 const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
-const listo = () => auto.digito != null && !!auto.holograma;
+const sit = () => auto.situacion;
+const pideDigito = () => sit() !== 'permiso' && sit() !== 'pase';
+const listo = () => (!pideDigito() || auto.digito != null) && (sit() !== 'verificado' || !!auto.holograma);
+const holo = () => hologramaEfectivo(sit(), auto.holograma);
+const dig = () => digitoEfectivo(sit(), auto.digito);
+const cons = f => consultar(f, auto.holograma, auto.digito, contingencia, sit());
+const etiquetaAuto = () => sit() === 'verificado' ? (auto.holograma === 'exento' ? 'Exento' : `Holograma ${auto.holograma}`) : SITUACIONES.find(x => x.id === sit()).nombre;
 
 function el(tag, attrs = {}, ...hijos) {
   const e = document.createElement(tag);
@@ -28,6 +35,11 @@ function guardar() { localStorage.setItem(CLAVE, JSON.stringify(auto)); pintar()
 
 function pintarConfig() {
   $('configTitulo').textContent = listo() ? 'Tu auto' : 'Empieza aquí: tu auto';
+  $('situaciones').replaceChildren(...SITUACIONES.map(x =>
+    el('button', { type: 'button', class: 'sit', 'aria-pressed': String(sit() === x.id), onclick: () => { auto.situacion = x.id; guardar(); } },
+      el('b', {}, x.nombre), el('small', {}, x.desc))));
+  $('digitosBox').hidden = !pideDigito();
+  $('hologramasBox').hidden = sit() !== 'verificado';
   $('digitos').replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d =>
     el('button', { type: 'button', class: 'dig', 'aria-pressed': String(auto.digito === d), 'aria-label': `Terminación ${d}, engomado ${engomado(d)}`, onclick: () => { auto.digito = d; guardar(); } },
       String(d), el('i', { class: `c-${engomado(d)}` }))));
@@ -36,7 +48,8 @@ function pintarConfig() {
   $('hologramas').replaceChildren(...HOLOGRAMAS.map(h =>
     el('button', { type: 'button', class: `holo ${h.id === 'exento' ? 'exento' : ''}`, 'aria-pressed': String(auto.holograma === h.id), 'aria-label': h.nombre, onclick: () => { auto.holograma = h.id; guardar(); } },
       el('b', {}, corto[h.id]), nombre[h.id])));
-  const d = auto.digito;
+  const d = pideDigito() ? auto.digito : null;
+  if (!pideDigito()) { $('placa').replaceChildren(el('span', {}, sit() === 'permiso' ? 'PERMISO' : 'PASE')); return; }
   $('placa').replaceChildren(
     el('span', { class: `eng ${d != null ? 'c-' + engomado(d) : ''}` }),
     el('span', {}, 'ABC·12'), el('span', { class: 'ult' }, d != null ? String(d) : '?'));
@@ -57,23 +70,25 @@ function pintarBanner() {
 
 function pintarEstado() {
   const man = fechaCDMX(1), hoy = fechaCDMX(0);
-  const r = consultar(man, auto.holograma, auto.digito, contingencia);
-  const h = consultar(hoy, auto.holograma, auto.digito, contingencia);
+  const r = cons(man);
+  const h = cons(hoy);
   const box = $('estado');
-  box.className = `estado ${r.circula ? 'si' : 'no'}`;
+  box.className = `estado ${!r.circula ? 'no' : r.parcial ? 'parcial' : 'si'}`;
   const tags = [el('span', { class: 'tag' }, r.tipo === 'contingencia' ? '⚠️ Contingencia' : '📅 Calendario'),
-    el('span', { class: 'tag' }, auto.holograma === 'exento' ? 'Exento' : `Holograma ${auto.holograma}`),
-    el('span', { class: 'tag' }, `Terminación ${auto.digito}`)];
+    el('span', { class: 'tag' }, etiquetaAuto())];
+  if (pideDigito()) tags.push(el('span', { class: 'tag' }, `Terminación ${auto.digito}`));
   if (!r.circula) tags.push(el('span', { class: 'tag' }, '5:00 a 22:00 h'));
+  else if (r.parcial) tags.push(el('span', { class: 'tag' }, 'Sin restricción desde las 11:00'));
+  const texto = x => !x.circula ? '✕ No circulas' : x.parcial ? '⏰ Desde las 11:00' : '✓ Circulas';
   box.replaceChildren(
     el('div', { class: 'fila' },
-      el('div', { class: 'icono', 'aria-hidden': 'true' }, r.circula ? '✓' : '✕'),
+      el('div', { class: 'icono', 'aria-hidden': 'true' }, !r.circula ? '✕' : r.parcial ? '11' : '✓'),
       el('div', {},
         el('p', { class: 'cuando' }, `Mañana · ${fechaLarga(man)}`),
-        el('p', { class: 'grande' }, r.circula ? 'Sí circulas' : 'No circulas'))),
+        el('p', { class: 'grande' }, !r.circula ? 'No circulas' : r.parcial ? 'Circulas desde las 11:00' : 'Sí circulas'))),
     el('p', { class: 'motivo' }, r.motivo),
     el('div', { class: 'etiquetas' }, tags),
-    el('div', { class: 'hoy' }, el('span', {}, `Hoy, ${fechaLarga(hoy)}`), el('b', {}, h.circula ? '✓ Circulas' : '✕ No circulas')));
+    el('div', { class: 'hoy' }, el('span', {}, `Hoy, ${fechaLarga(hoy)}`), el('b', {}, texto(h))));
   box.hidden = false;
   box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
 }
@@ -83,19 +98,20 @@ function pintarSemana() {
   const items = [];
   for (let i = 0; i < 7; i++) {
     const f = fechaCDMX(i);
-    const r = consultar(f, auto.holograma, auto.digito, contingencia);
+    const r = cons(f);
     const d = new Date(f + 'T12:00:00Z');
-    items.push(el('div', { class: `dia ${r.circula ? 'si' : 'no'}`, title: `${mayus(fechaLarga(f))}: ${r.circula ? 'circulas' : 'no circulas'}` },
+    const est = !r.circula ? 'no circulas' : r.parcial ? 'circulas desde las 11:00' : 'circulas';
+    items.push(el('div', { class: `dia ${!r.circula ? 'no' : r.parcial ? 'parcial' : 'si'}`, title: `${mayus(fechaLarga(f))}: ${est}` },
       el('small', {}, i === 0 ? 'Hoy' : corto[d.getUTCDay()]),
       el('strong', {}, String(d.getUTCDate())),
-      el('span', { 'aria-label': r.circula ? 'circulas' : 'no circulas' }, r.circula ? '✓' : '✕')));
+      el('span', { 'aria-label': est }, !r.circula ? '✕' : r.parcial ? '11' : '✓')));
   }
   $('semana').replaceChildren(...items);
 }
 
 // Archivo de calendario con los días que no circula por la regla normal.
 function ics() {
-  const d = auto.digito, h = auto.holograma;
+  const d = dig(), h = holo();
   const reglas = [];
   const diaSemana = Object.entries(CALENDARIO).find(([, c]) => c.digitos.includes(d))?.[0];
   const codigos = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -129,8 +145,12 @@ function ics() {
 }
 
 function pintarAvisos() {
-  const t = tema(auto.holograma, auto.digito);
+  const t = sit() === 'pase' ? null : tema(holo(), dig());
   const cuerpo = $('avisosCuerpo');
+  if (sit() === 'pase') {
+    cuerpo.replaceChildren(el('p', {}, 'Con Pase Turístico vigente circulas diario. Solo revisa esta página cuando haya contingencia ambiental: ese día no circulas. Recuerda que el pase dura 7 días (hasta 2 veces por semestre) o 14 días (1 vez).'));
+    return;
+  }
   if (!t) {
     cuerpo.replaceChildren(el('p', {}, 'Con holograma Exento no tienes restricción, ni en contingencia. No necesitas avisos. 🎉'));
     return;
@@ -148,7 +168,8 @@ function pintarAvisos() {
       el('li', {}, 'Toca ', el('b', {}, '+'), ' y suscríbete a tu tema:', el('div', { class: 'tema' }, el('code', {}, t), copiar)),
       el('li', {}, 'Listo. ¿En la compu? Abre ', el('a', { href: `https://ntfy.sh/${t}`, target: '_blank', rel: 'noopener' }, `ntfy.sh/${t}`), ' y activa la campanita.')),
   ];
-  if (auto.holograma === '1' || auto.holograma === '2') {
+  if (sit() !== 'verificado') partes.unshift(el('p', { class: 'hint' }, `Te suscribes a los avisos de holograma 2${sit() === 'permiso' ? ' (descanso en viernes)' : ''}. La restricción de 5:00 a 11:00 no se avisa porque es diaria.`));
+  if (holo() === '1' || holo() === '2') {
     partes.push(
       el('h3', {}, '📆 También en tu calendario'),
       el('p', { class: 'hint' }, 'Descarga tus días de descanso. En Google Calendar puedes pedir que el recordatorio te llegue por correo. Solo trae la regla normal; las contingencias llegan por ntfy.'),

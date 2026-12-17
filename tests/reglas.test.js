@@ -48,3 +48,27 @@ test('fecha en la CDMX', () => {
   assert.equal(fechaCDMX(0, new Date('2026-12-14T05:30:00Z')), '2026-12-13'); // 23:30 del 13
   assert.equal(fechaCDMX(1, new Date('2026-12-31T20:00:00Z')), '2027-01-01');
 });
+
+test('situación: sin verificar, permiso, foráneo y pase turístico', () => {
+  // Sin verificar: como holograma 2 aunque diga holograma 0.
+  assert.equal(consultar('2026-12-14', '0', 5, null, 'sin-verificar').circula, false); // lunes 5
+  assert.equal(consultar('2026-12-12', '0', 4, null, 'sin-verificar').circula, false); // sábado
+  assert.equal(consultar('2026-12-15', '0', 5, null, 'sin-verificar').parcial, false);
+  // Permiso provisional: viernes y sábados todo el día; lunes a jueves de 5 a 11.
+  assert.equal(consultar('2026-12-18', null, null, null, 'permiso').circula, false);
+  assert.equal(consultar('2026-12-19', null, null, null, 'permiso').circula, false);
+  const lunes = consultar('2026-12-14', null, null, null, 'permiso');
+  assert.equal(lunes.circula, true); assert.equal(lunes.parcial, true);
+  assert.equal(consultar('2026-12-13', null, null, null, 'permiso').parcial, false); // domingo
+  // Foráneo sin pase: su día y sábados todo el día; el resto de lunes a viernes de 5 a 11.
+  assert.equal(consultar('2026-12-16', null, 3, null, 'foraneo').circula, false); // miércoles 3
+  assert.equal(consultar('2026-12-18', null, 3, null, 'foraneo').parcial, true); // viernes
+  assert.equal(consultar('2026-12-19', null, 3, null, 'foraneo').circula, false); // sábado
+  // Pase turístico: circula diario, pero no en contingencia.
+  assert.equal(consultar('2026-12-19', null, null, null, 'pase').circula, true);
+  const c = { activa: true, fase: 'I', fecha: '2026-12-08', h1: [1], h0: [7] };
+  assert.equal(consultar('2026-12-08', null, null, c, 'pase').circula, false);
+  assert.equal(consultar('2026-12-08', null, 5, c, 'foraneo').circula, false);
+  // Por defecto sigue igual.
+  assert.equal(consultar('2026-12-14', '0', 5, null).circula, true);
+});
