@@ -1,4 +1,4 @@
-// Revisa la contingencia y manda los avisos de "mañana no circulas" por ntfy.
+// Revisa la contingencia y manda por ntfy el aviso de la víspera ("mañana sí/no circulas").
 // Lo corre GitHub Actions por la tarde (ver .github/workflows/avisos.yml).
 import { readFile, writeFile } from 'node:fs/promises';
 import { consultar, fechaCDMX, horaCDMX, fechaLarga, tema } from '../reglas.js';
@@ -70,6 +70,9 @@ for (const [, holo, nombre] of grupos) {
         tags: ['car'],
       };
       estado.enviados[t] = r.motivo;
+    } else if (r.circula && !previo && hora >= HORA_AVISO) {
+      msg = { title: '✅ Mañana sí circulas', message: `${fechaLarga(manana)}. ${nombre}, terminación ${d}.\n${r.motivo}`, priority: 3, tags: ['car'] };
+      estado.enviados[t] = 'circula';
     } else if (r.circula && previo && previo !== 'circula') {
       msg = { title: '✅ Cambio: mañana sí circulas', message: `${fechaLarga(manana)}. ${nombre}, terminación ${d}.\n${r.motivo}`, priority: 3, tags: ['car'] };
       estado.enviados[t] = 'circula';

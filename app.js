@@ -1,4 +1,4 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=4';
+import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=6';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
@@ -139,7 +139,7 @@ function pintarAvisos() {
     try { await navigator.clipboard.writeText(t); copiar.textContent = '✓ Copiado'; } catch { copiar.textContent = 'Cópialo a mano'; }
   } }, 'Copiar');
   const partes = [
-    el('p', { class: 'hint' }, 'Te llega la víspera a las 8:15 pm si no circulas, ya con el boletín de contingencia de las 8 pm, y un recordatorio a las 11 pm. Si la CAMe cambia algo después, te avisa al momento.'),
+    el('p', { class: 'hint' }, 'Cada noche a las 8:15 pm te dice si mañana circulas o no, ya con el boletín de contingencia de las 8 pm. Si no circulas, te llega otro recordatorio a las 11 pm. Si la CAMe cambia algo después, te avisa al momento.'),
     el('ol', { class: 'pasos' },
       el('li', {}, 'Instala ', el('b', {}, 'ntfy'), ', gratis y sin cuenta:',
         el('div', { class: 'tiendas' },
