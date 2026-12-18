@@ -1,5 +1,10 @@
 {
   "fecha": "2026-12-18",
-  "enviados": {},
+  "enviados": {
+    "hncdmx-avisos-h1-0": "Los viernes no circulan las placas con terminación 9 y 0 (engomado azul).",
+    "hncdmx-avisos-h1-9": "Los viernes no circulan las placas con terminación 9 y 0 (engomado azul).",
+    "hncdmx-avisos-h2-0": "Los viernes no circulan las placas con terminación 9 y 0 (engomado azul).",
+    "hncdmx-avisos-h2-9": "Los viernes no circulan las placas con terminación 9 y 0 (engomado azul)."
+  },
   "recordatorios": {}
 }
