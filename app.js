@@ -1,4 +1,4 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=6';
+import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=7';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
@@ -139,7 +139,7 @@ function pintarAvisos() {
     try { await navigator.clipboard.writeText(t); copiar.textContent = '✓ Copiado'; } catch { copiar.textContent = 'Cópialo a mano'; }
   } }, 'Copiar');
   const partes = [
-    el('p', { class: 'hint' }, 'Cada noche a las 8:15 pm te dice si mañana circulas o no, ya con el boletín de contingencia de las 8 pm. Si no circulas, te llega otro recordatorio a las 11 pm. Si la CAMe cambia algo después, te avisa al momento.'),
+    el('p', { class: 'hint' }, 'Te avisa la víspera a las 8:15 pm si mañana no circulas, ya con el boletín de contingencia de las 8 pm, y te lo recuerda a las 11 pm. Si se levanta una contingencia o la CAMe tarda en confirmar, también te avisa.'),
     el('ol', { class: 'pasos' },
       el('li', {}, 'Instala ', el('b', {}, 'ntfy'), ', gratis y sin cuenta:',
         el('div', { class: 'tiendas' },
@@ -147,6 +147,7 @@ function pintarAvisos() {
           el('a', { class: 'btn sec', href: 'https://apps.apple.com/app/ntfy/id1625396347', target: '_blank', rel: 'noopener' }, 'iPhone'))),
       el('li', {}, 'Toca ', el('b', {}, '+'), ' y suscríbete a tu tema:', el('div', { class: 'tema' }, el('code', {}, t), copiar)),
       el('li', {}, 'Listo. ¿En la compu? Abre ', el('a', { href: `https://ntfy.sh/${t}`, target: '_blank', rel: 'noopener' }, `ntfy.sh/${t}`), ' y activa la campanita.')),
+    el('p', { class: 'hint' }, '¿Quieres saberlo todas las noches, también cuando sí circulas? Suscríbete además a ', el('code', {}, `${t}-diario`), '. Así también compruebas que los avisos siguen funcionando.'),
   ];
   if (auto.holograma === '1' || auto.holograma === '2') {
     partes.push(
