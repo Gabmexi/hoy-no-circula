@@ -1,4 +1,7 @@
-// Revisa la contingencia y manda por ntfy el aviso de la víspera ("mañana sí/no circulas").
+// Revisa la contingencia y manda los avisos de la víspera por ntfy.
+// Tema normal (hncdmx-avisos-h2-4): solo cuando no circulas, o cuando hay un cambio que importa
+// (se levanta una contingencia, o la CAMe aún no publica el boletín de mañana).
+// Tema diario opcional (hncdmx-avisos-h2-4-diario): todas las noches "sí" o "no circulas".
 // Lo corre GitHub Actions por la tarde (ver .github/workflows/avisos.yml).
 import { readFile, writeFile } from 'node:fs/promises';
 import { consultar, fechaCDMX, horaCDMX, fechaLarga, tema } from '../reglas.js';
@@ -17,10 +20,13 @@ const guardar = (ruta, obj) => writeFile(ruta, JSON.stringify(obj, null, 2) + '\
 const lista = s => (s || '').match(/\d/g)?.map(Number) ?? null;
 
 const ahora = new Date();
+const hoy = fechaCDMX(0, ahora);
 const manana = fechaCDMX(1, ahora);
 const hora = horaCDMX(ahora);
 
 let cont = await leer(RUTA_CONT, { activa: false });
+// ¿Hoy hubo contingencia? Sirve para avisar si se levanta o si la CAMe tarda en confirmar.
+const contingenciaHoy = !!(cont.activa && cont.fecha === hoy);
 let errorCAMe = null;
 
 // 1) Contingencia: captura manual o lectura de la CAMe.
@@ -51,8 +57,26 @@ await guardar(RUTA_CONT, cont);
 
 // 2) Avisos para mañana.
 let estado = await leer(RUTA_EST, {});
-if (estado.fecha !== manana) estado = { fecha: manana, enviados: {}, recordatorios: {} };
+if (estado.fecha !== manana) estado = { fecha: manana, enviados: {}, recordatorios: {}, pendientes: {}, diario: {} };
 estado.recordatorios ??= {};
+estado.pendientes ??= {};
+estado.diario ??= {};
+// La contingencia de mañana sigue sin confirmar si hoy hubo y la CAMe no ha dicho nada de mañana.
+const sinConfirmar = contingenciaHoy && cont.fecha !== manana;
+const seLevanto = contingenciaHoy && cont.fecha === manana && !cont.activa;
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+async function publicar(t, msg) {
+  if (SECO) { console.log(`[prueba] ${t}: ${msg.title} | ${msg.message.replace(/\n/g, ' ')}`); return true; }
+  for (let intento = 0; intento < 4; intento++) {
+    const res = await fetch(NTFY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: t, click: APP, ...msg }) });
+    if (res.ok) return true;
+    if (res.status !== 429) { console.warn(`ntfy rechazó ${t}: ${res.status}`); return false; }
+    await espera(6000); // ntfy.sh limita las ráfagas; esperamos y reintentamos.
+  }
+  console.warn(`ntfy rechazó ${t}: demasiadas solicitudes`);
+  return false;
+}
 
 const grupos = [['h0', '0', 'Holograma 0 y 00'], ['h1', '1', 'Holograma 1'], ['h2', '2', 'Holograma 2']];
 let enviados = 0;
@@ -60,37 +84,47 @@ for (const [, holo, nombre] of grupos) {
   for (let d = 0; d <= 9; d++) {
     const t = tema(holo, d);
     const r = consultar(manana, holo, d, cont);
+    const quien = `${nombre}, terminación ${d}.`;
+    const noCircula = (titulo, prioridad) => ({ title: titulo, message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${quien}\n${r.motivo}`, priority: prioridad, tags: ['car'] });
+    const siCircula = titulo => ({ title: titulo, message: `${fechaLarga(manana)}. ${quien}\n${r.motivo}`, priority: 3, tags: ['car'] });
+
+    // Tema normal.
     const previo = estado.enviados[t];
     let msg = null;
     if (!r.circula && previo !== r.motivo && hora >= HORA_AVISO) {
-      msg = {
-        title: r.tipo === 'contingencia' ? '⚠️ Contingencia: mañana no circulas' : '🚫 Mañana no circulas',
-        message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${nombre}, terminación ${d}.\n${r.motivo}`,
-        priority: r.tipo === 'contingencia' ? 4 : 3,
-        tags: ['car'],
-      };
+      msg = r.tipo === 'contingencia' ? noCircula('⚠️ Contingencia: mañana no circulas', 4) : noCircula('🚫 Mañana no circulas', 3);
       estado.enviados[t] = r.motivo;
-    } else if (r.circula && !previo && hora >= HORA_AVISO) {
-      msg = { title: '✅ Mañana sí circulas', message: `${fechaLarga(manana)}. ${nombre}, terminación ${d}.\n${r.motivo}`, priority: 3, tags: ['car'] };
-      estado.enviados[t] = 'circula';
     } else if (r.circula && previo && previo !== 'circula') {
-      msg = { title: '✅ Cambio: mañana sí circulas', message: `${fechaLarga(manana)}. ${nombre}, terminación ${d}.\n${r.motivo}`, priority: 3, tags: ['car'] };
+      msg = siCircula('✅ Cambio: mañana sí circulas');
       estado.enviados[t] = 'circula';
+    } else if (r.circula && !previo && hora >= HORA_AVISO && (seLevanto || (estado.pendientes[t] && cont.fecha === manana))) {
+      // Se levantó la contingencia, o sigue pero a este auto no le toca: se cumple el "te aviso" pendiente.
+      msg = siCircula(seLevanto ? '✅ Se levantó la contingencia: mañana sí circulas' : '✅ Confirmado: mañana sí circulas');
+      estado.enviados[t] = 'circula';
+    } else if (r.circula && !previo && sinConfirmar && hora >= HORA_AVISO && !estado.pendientes[t]) {
+      msg = { title: '⏳ Contingencia sin confirmar', message: `Hoy hubo contingencia y la CAMe aún no publica el boletín para mañana, ${fechaLarga(manana)}. ${quien}\nCon la regla normal sí circulas. Te aviso en cuanto la CAMe confirme.`, priority: 3, tags: ['car'] };
+      estado.pendientes[t] = true;
     } else if (!r.circula && hora >= HORA_RECORDATORIO && !estado.recordatorios[t]) {
-      msg = {
-        title: '⏰ Recordatorio: mañana no circulas',
-        message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${nombre}, terminación ${d}.\n${r.motivo}`,
-        priority: 3,
-        tags: ['car'],
-      };
+      msg = noCircula('⏰ Recordatorio: mañana no circulas', 3);
     }
     // Quien recibe cualquier aviso después de las 11 pm ya no necesita el recordatorio.
     if (msg && hora >= HORA_RECORDATORIO) estado.recordatorios[t] = true;
-    if (!msg) continue;
-    enviados++;
-    if (SECO) { console.log(`[prueba] ${t}: ${msg.title} | ${msg.message}`); continue; }
-    const res = await fetch(NTFY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: t, click: APP, ...msg }) });
-    if (!res.ok) { console.warn(`ntfy rechazó ${t}: ${res.status}`); delete estado.enviados[t]; }
+    if (msg) {
+      enviados++;
+      if (!(await publicar(t, msg))) { delete estado.enviados[t]; delete estado.pendientes[t]; }
+    }
+
+    // Tema diario: todas las noches, y otra vez si algo cambia.
+    const td = `${t}-diario`;
+    const clave = r.circula ? 'circula' : r.motivo;
+    const previoDiario = estado.diario[td];
+    if (hora >= HORA_AVISO && previoDiario !== clave) {
+      const m = r.circula
+        ? siCircula(previoDiario ? '✅ Cambio: mañana sí circulas' : '✅ Mañana sí circulas')
+        : noCircula(r.tipo === 'contingencia' ? '⚠️ Contingencia: mañana no circulas' : (previoDiario ? '🚫 Cambio: mañana no circulas' : '🚫 Mañana no circulas'), r.tipo === 'contingencia' ? 4 : 3);
+      enviados++;
+      if (await publicar(td, m)) estado.diario[td] = clave;
+    }
   }
 }
 await guardar(RUTA_EST, estado);
