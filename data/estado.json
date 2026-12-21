@@ -1,7 +1,43 @@
 {
   "fecha": "2026-12-21",
-  "enviados": {},
+  "enviados": {
+    "hncdmx-avisos-h1-5": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h1-6": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h2-5": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h2-6": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo)."
+  },
   "recordatorios": {},
   "pendientes": {},
-  "diario": {}
+  "diario": {
+    "hncdmx-avisos-h0-0-diario": "circula",
+    "hncdmx-avisos-h0-1-diario": "circula",
+    "hncdmx-avisos-h0-2-diario": "circula",
+    "hncdmx-avisos-h0-3-diario": "circula",
+    "hncdmx-avisos-h0-4-diario": "circula",
+    "hncdmx-avisos-h0-5-diario": "circula",
+    "hncdmx-avisos-h0-6-diario": "circula",
+    "hncdmx-avisos-h0-7-diario": "circula",
+    "hncdmx-avisos-h0-8-diario": "circula",
+    "hncdmx-avisos-h0-9-diario": "circula",
+    "hncdmx-avisos-h1-0-diario": "circula",
+    "hncdmx-avisos-h1-1-diario": "circula",
+    "hncdmx-avisos-h1-2-diario": "circula",
+    "hncdmx-avisos-h1-3-diario": "circula",
+    "hncdmx-avisos-h1-4-diario": "circula",
+    "hncdmx-avisos-h1-5-diario": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h1-6-diario": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h1-7-diario": "circula",
+    "hncdmx-avisos-h1-8-diario": "circula",
+    "hncdmx-avisos-h1-9-diario": "circula",
+    "hncdmx-avisos-h2-0-diario": "circula",
+    "hncdmx-avisos-h2-1-diario": "circula",
+    "hncdmx-avisos-h2-2-diario": "circula",
+    "hncdmx-avisos-h2-3-diario": "circula",
+    "hncdmx-avisos-h2-4-diario": "circula",
+    "hncdmx-avisos-h2-5-diario": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h2-6-diario": "Los lunes no circulan las placas con terminación 5 y 6 (engomado amarillo).",
+    "hncdmx-avisos-h2-7-diario": "circula",
+    "hncdmx-avisos-h2-8-diario": "circula",
+    "hncdmx-avisos-h2-9-diario": "circula"
+  }
 }
