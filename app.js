@@ -1,4 +1,4 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=7';
+import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=8';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
@@ -148,6 +148,7 @@ function pintarAvisos() {
       el('li', {}, 'Toca ', el('b', {}, '+'), ' y suscríbete a tu tema:', el('div', { class: 'tema' }, el('code', {}, t), copiar)),
       el('li', {}, 'Listo. ¿En la compu? Abre ', el('a', { href: `https://ntfy.sh/${t}`, target: '_blank', rel: 'noopener' }, `ntfy.sh/${t}`), ' y activa la campanita.')),
     el('p', { class: 'hint' }, '¿Quieres saberlo todas las noches, también cuando sí circulas? Suscríbete además a ', el('code', {}, `${t}-diario`), '. Así también compruebas que los avisos siguen funcionando.'),
+    el('p', { class: 'hint' }, '¿En Android te llega tarde? En ntfy entra a tu tema, activa ', el('b', {}, 'Entrega instantánea'), ', y en los ajustes del teléfono pon la batería de ntfy en ', el('b', {}, 'Sin restricciones'), '.'),
   ];
   if (auto.holograma === '1' || auto.holograma === '2') {
     partes.push(
