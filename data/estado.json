@@ -17,7 +17,23 @@
     "hncdmx-avisos-h2-8": "El holograma 2 no circula ningún sábado.",
     "hncdmx-avisos-h2-9": "El holograma 2 no circula ningún sábado."
   },
-  "recordatorios": {},
+  "recordatorios": {
+    "hncdmx-avisos-h1-0": true,
+    "hncdmx-avisos-h1-2": true,
+    "hncdmx-avisos-h1-4": true,
+    "hncdmx-avisos-h1-6": true,
+    "hncdmx-avisos-h1-8": true,
+    "hncdmx-avisos-h2-0": true,
+    "hncdmx-avisos-h2-1": true,
+    "hncdmx-avisos-h2-2": true,
+    "hncdmx-avisos-h2-3": true,
+    "hncdmx-avisos-h2-4": true,
+    "hncdmx-avisos-h2-5": true,
+    "hncdmx-avisos-h2-6": true,
+    "hncdmx-avisos-h2-7": true,
+    "hncdmx-avisos-h2-8": true,
+    "hncdmx-avisos-h2-9": true
+  },
   "pendientes": {},
   "diario": {
     "hncdmx-avisos-h0-0-diario": "circula",
