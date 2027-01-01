@@ -55,7 +55,7 @@ if (manual) {
     const aplica = info?.fecha;
     if (info && aplica === manana && !(cont.fuente === 'manual' && cont.fecha === manana)) {
       cont = info.estado === 'activa'
-        ? { activa: true, fase: info.fase, fecha: manana, h1: info.h1, h0: info.h0, fuente: info.url, actualizado: ahora.toISOString() }
+        ? { activa: true, fase: info.fase, fecha: manana, h1: info.h1, h0: info.h0, medidas: info.medidas, oficiales: info.oficiales, fuente: info.url, actualizado: ahora.toISOString() }
         : { activa: false, fecha: manana, fuente: info.url, actualizado: ahora.toISOString() };
     }
   } catch (e) {

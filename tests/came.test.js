@@ -57,12 +57,11 @@ test('enlaces de la lista de prensa (HTML con comillas escapadas)', () => {
   ]);
 });
 
-// Redacción reconstruida a partir de la prensa del 1 de enero de 2027 (no es el boletín literal).
+// Fragmentos del boletín regional de las 10:00 del 1 de enero de 2027.
 const regional = `Comisión Ambiental de la Megalópolis | 01 de enero de 2027 | Comunicado
-Se activa Contingencia Ambiental Regional por partículas PM10 para la Zona Noreste del Valle de México
-La zona comprende a la alcaldía de Gustavo A. Madero y 27 municipios.
-Se suspenden las obras de construcción y demolición. Reducir 40% las emisiones de la industria manufacturera.
-Se suspende la cocción en hornos artesanales. Prohibida la quema de materiales.
+SE ACTIVA LA FASE I DE CONTINGENCIA AMBIENTAL REGIONAL POR PARTÍCULAS PM10 PARA LA ZONA NORESTE DEL VALLE DE MÉXICO, que comprende a la alcaldía de Gustavo A. Madero y los Municipios de: Acolman, Atenco.
+Las fuentes fijas de la industria manufacturera reducirán el 40% de sus emisiones. Suspender la cocción de ladrillo en hornos artesanales.
+Suspender las actividades de construcción, remodelación, demolición. Se prohíbe la quema de materiales y residuos.
 Se restringe la circulación del 50% de los vehículos oficiales de uso administrativo de los tres órdenes de gobierno, con terminación de placa PAR.
 Evitar actividades al aire libre.`;
 const urlRegional = 'https://www.gob.mx/comisionambiental/prensa/se-activa-contingencia-ambiental-regional-por-particulas-pm10-para-la-zona-noreste-del-valle-de-mexico';
@@ -88,4 +87,25 @@ test('la regional termina si se suspende o si pasa a todo el Valle', () => {
   assert.equal(interpretarRegional(htmlATexto(continua20), urlContinua20).activa, false);
   assert.equal(interpretarRegional(continua15, '').activa, false);
   assert.equal(interpretarRegional('Autoridades refuerzan acciones en temporada invernal.', 'https://x/autoridades-refuerzan'), null);
+});
+
+// Fragmentos del boletín de las 11:00 del 1 de enero de 2027: descansa todo el holograma 1.
+test('contingencia general por partículas: holograma 1 completo y otras restricciones', () => {
+  const t = `Comisión Ambiental de la Megalópolis | 01 de enero de 2027 | Comunicado
+SE ACTIVA LA FASE I DE CONTINGENCIA AMBIENTAL ATMOSFÉRICA POR PARTÍCULAS PM10 y PM2.5 en LA ZONA METROPOLITANA DEL VALLE DE MÉXICO
+Mañana sábado 2 de enero, deberán suspender su circulación, en horario de las 5:00 a las 22:00 horas:
+1. Los vehículos de uso particular con holograma de verificación 2.
+2. Los vehículos de uso particular con holograma de verificación 1.
+3. Los vehículos de uso particular con holograma de verificación 0 y 00, engomado rojo , terminación de placa 3 ó 4 .
+4. Las unidades que no porten holograma de verificación, como los vehículos antiguos, placas foráneas o con placas formadas por letras, les aplica la misma restricción que a los vehículos que portan holograma 2.
+6. Los vehículos de carga local o federal, dejan de circular entre las 6:00 y las 10:00 horas.
+Restringir la circulación de todos los vehículos oficiales de uso administrativo de los tres órdenes de gobierno, de acuerdo con su terminación de placa PAR .`;
+  const url = 'https://www.gob.mx/comisionambiental/prensa/se-activa-la-fase-i-de-contingencia-ambiental-atmosferica-por-particulas-pm10-y-pm2-5-en-la-zona-metropolitana-del-valle-de-mexico';
+  const r = interpretar(t, url);
+  assert.equal(r.fecha, '2027-01-02');
+  assert.deepEqual(r.h1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(r.h0, [3, 4]);
+  assert.deepEqual(r.medidas, ['foraneos', 'carga', 'oficiales']);
+  assert.equal(r.oficiales, 'par');
+  assert.equal(interpretarRegional(t, url).activa, false);
 });

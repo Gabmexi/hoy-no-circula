@@ -1,4 +1,4 @@
-import { HOLOGRAMAS, regionalVigente, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=9';
+import { HOLOGRAMAS, regionalVigente, textoMedidas, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=9';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
@@ -52,15 +52,17 @@ function pintarBanner() {
       ` para el ${fechaLarga(c.fecha)}. `,
       el('ul', {},
         el('li', {}, 'Holograma 2: no circula ninguno.'),
-        el('li', {}, Array.isArray(c.h1) ? `Holograma 1: no circulan ${c.h1.join(', ')}.` : 'Holograma 1: revisa las terminaciones en el boletín.'),
-        el('li', {}, Array.isArray(c.h0) ? `Holograma 0 y 00: no circulan ${c.h0.join(', ')}.` : 'Holograma 0 y 00: revisa las terminaciones en el boletín.')),
-      boletin(c.fuente)));
+        el('li', {}, Array.isArray(c.h1) ? `Holograma 1: ${descansan(c.h1)}` : 'Holograma 1: revisa las terminaciones en el boletín.'),
+        el('li', {}, Array.isArray(c.h0) ? `Holograma 0 y 00: ${descansan(c.h0)}` : 'Holograma 0 y 00: revisa las terminaciones en el boletín.')),
+      c.medidas?.length ? el('details', {}, el('summary', {}, 'Otras restricciones'), el('ul', {}, textoMedidas(c).map(m => el('li', {}, m)))) : null,
+      el('p', { class: 'dato' }, 'De 5:00 a 22:00 h. ', boletin(c.fuente))));
   } else {
     $('banner').replaceChildren();
   }
   pintarRegional(hoy);
 }
 
+const descansan = ds => ds.length === 10 ? 'no circula ninguno.' : `no circulan terminación ${ds.join(', ')}.`;
 const boletin = url => url && url.startsWith('https://') ? el('a', { href: url, target: '_blank', rel: 'noopener' }, url.endsWith('/archivo/prensa') ? 'Ver boletines de la CAMe' : 'Ver boletín') : null;
 
 // Contingencia de una sola zona: se informa con sus restricciones y se aclara si le toca a tu auto.

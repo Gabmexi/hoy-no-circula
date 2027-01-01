@@ -35,7 +35,11 @@ function digitos(fragmento) {
 function buscarTerminaciones(texto, patronHolograma) {
   const re = new RegExp(patronHolograma.source + '[^.;\\n]{0,160}?terminaci[oó]n(?:es)?\\s+de\\s+placas?\\s*(?:en\\s+)?', 'i');
   const m = re.exec(texto);
-  if (!m) return null;
+  if (!m) {
+    // "Los vehículos de uso particular con holograma de verificación 1." sin terminaciones: descansan todos.
+    const todos = new RegExp('uso\\s+particular\\s+con\\s+' + patronHolograma.source + '\\s*[.;]', 'i');
+    return todos.test(texto) ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : null;
+  }
   return digitos(texto.slice(m.index + m[0].length, m.index + m[0].length + 60));
 }
 
@@ -70,6 +74,27 @@ function esRegional(t, slug) {
   return r >= 0 && (g < 0 || r < g);
 }
 
+// Otras restricciones que menciona el boletín (claves de MEDIDAS en reglas.js).
+const MENCIONES = {
+  foraneos: /no\s+porten\s+holograma[^.;]{0,300}misma\s+restricci[oó]n/i,
+  taxis: /taxis\s+con\s+holograma[\s\S]{0,300}10:00\s+a\s+las\s+22:00/i,
+  carga: /veh[ií]culos\s+de\s+carga[^.;]{0,120}6:00\s+y\s+las\s+10:00/i,
+  gas: /50\s*%[^;]{0,80}reparto\s+de\s+gas/i,
+  oficiales: /restring[^.;]{0,80}veh[ií]culos\s+oficiales/i,
+  industria: /industria\s+manufacturera|fuentes\s+fijas/i,
+  construccion: /demolici[oó]n/i,
+  hornos: /hornos?\s+artesanales/i,
+  quemas: /quema\s+de\s+materiales/i,
+  exterior: /aire\s+libre/i,
+};
+function leerMedidas(t) {
+  const placa = t.match(/veh[ií]culos\s+oficiales[^;]{0,200}?placa\s+(par|non|impar)/i)?.[1].toLowerCase();
+  return {
+    medidas: Object.keys(MENCIONES).filter(k => MENCIONES[k].test(t)),
+    oficiales: placa ? (placa === 'par' ? 'par' : 'non') : null,
+  };
+}
+
 // Contingencia regional según un comunicado. Devuelve null si el comunicado no es de contingencia;
 // { activa: false } si se suspende o si es de todo el Valle (la general sustituye a la regional).
 export function interpretarRegional(texto, url = '') {
@@ -87,22 +112,12 @@ export function interpretarRegional(texto, url = '') {
   if (!activa || !esRegional(t, slug)) return { activa: false, fecha };
   const busca = re => (titulo.match(re) || t.match(re))?.[1] ?? null;
   const contaminante = busca(/\b(PM\s?10|PM\s?2[.,\s]?5|ozono)\b/i)?.toUpperCase().replace(/\s/g, '') ?? null;
-  const oficiales = t.match(/veh[ií]culos\s+oficiales[^;]{0,300}?\b(pares|par|nones|non|impares|impar)\b/i)?.[1].toLowerCase();
-  const MENCIONES = {
-    oficiales: /50\s*%[^.;]{0,60}veh[ií]culos\s+oficiales|veh[ií]culos\s+oficiales[^.;]{0,200}50\s*%/i,
-    industria: /industria|fuentes\s+fijas/i,
-    construccion: /demolici[oó]n/i,
-    hornos: /hornos?\s+artesanales|ladrillo/i,
-    quemas: /quema\s+de/i,
-    exterior: /aire\s+libre/i,
-  };
   return {
     activa: true,
     fase: /fase[\s-]*(ii|2)\b/i.test(encabezado) ? 'II' : 'I',
     contaminante: contaminante === 'PM25' || contaminante === 'PM2,5' ? 'PM2.5' : contaminante === 'OZONO' ? 'ozono' : contaminante,
     zona: busca(/\b(noreste|noroeste|sureste|suroeste|centro)\b/i)?.toLowerCase() ?? null,
-    medidas: Object.keys(MENCIONES).filter(k => MENCIONES[k].test(t)),
-    oficiales: oficiales ? (oficiales.startsWith('par') ? 'par' : 'non') : null,
+    ...leerMedidas(t),
     // Por norma no debe pasar; si el boletín restringe hologramas, la app pide revisarlo.
     revisar: /suspender\s+su\s+circulaci[oó]n[\s\S]{0,400}uso\s+particular\s+con\s+holograma/i.test(t),
     fecha,
@@ -131,6 +146,7 @@ export function interpretar(texto, url = '') {
     fecha,
     h1: buscarTerminaciones(t, /holograma\s*(?:de\s+verificaci[oó]n\s*)?1\b/),
     h0: buscarTerminaciones(t, /holograma\s*(?:de\s+verificaci[oó]n\s*)?(?:0\s*(?:y|o|ó)\s*00|00\s*(?:y|o|ó)\s*0)\b/),
+    ...leerMedidas(t),
   };
 }
 
