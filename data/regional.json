@@ -1,0 +1,18 @@
+{
+  "activa": true,
+  "fase": "I",
+  "contaminante": "PM10",
+  "zona": "noreste",
+  "medidas": [
+    "oficiales",
+    "industria",
+    "construccion",
+    "hornos",
+    "quemas",
+    "exterior"
+  ],
+  "oficiales": "par",
+  "revisar": false,
+  "fecha": "2027-01-01",
+  "fuente": "https://www.gob.mx/comisionambiental/archivo/prensa"
+}

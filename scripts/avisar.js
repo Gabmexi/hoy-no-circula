@@ -5,7 +5,7 @@
 // Lo corre GitHub Actions por la tarde (ver .github/workflows/avisos.yml).
 import { readFile, writeFile } from 'node:fs/promises';
 import { consultar, fechaCDMX, horaCDMX, fechaLarga, tema } from '../reglas.js';
-import { ultimoComunicado } from './came.js';
+import { leerComunicados } from './came.js';
 
 const NTFY = process.env.NTFY_URL || 'https://ntfy.sh';
 const APP = process.env.APP_URL || 'https://gabmexi.github.io/hoy-no-circula/';
@@ -13,6 +13,7 @@ const SECO = process.env.DRY_RUN === '1';
 const HORA_AVISO = Number(process.env.HORA_AVISO || 20.25); // aviso de la víspera desde las 8:15 pm (después del boletín de las 8 pm)
 const HORA_RECORDATORIO = Number(process.env.HORA_RECORDATORIO || 23); // recordatorio a las 11 pm, solo a quien no circula
 const RUTA_CONT = new URL('../data/contingencia.json', import.meta.url);
+const RUTA_REG = new URL('../data/regional.json', import.meta.url);
 const RUTA_EST = new URL('../data/estado.json', import.meta.url);
 
 const leer = async (ruta, def) => { try { return JSON.parse(await readFile(ruta, 'utf8')); } catch { return def; } };
@@ -26,7 +27,8 @@ const hora = horaCDMX(ahora);
 
 let cont = await leer(RUTA_CONT, { activa: false });
 // ¿Hoy hubo contingencia? Sirve para avisar si se levanta o si la CAMe tarda en confirmar.
-const contingenciaHoy = !!(cont.activa && cont.fecha === hoy);
+// `hubo` la conserva cuando una revisión de día ya guardó lo de mañana.
+const contingenciaHoy = !!(cont.activa && cont.fecha === hoy) || cont.hubo === hoy;
 let errorCAMe = null;
 
 // 1) Contingencia: captura manual o lectura de la CAMe.
@@ -39,8 +41,16 @@ if (manual) {
   console.log('Contingencia capturada a mano:', cont);
 } else if (process.env.SIN_CAME !== '1') {
   try {
-    const info = await ultimoComunicado();
+    const { general: info, regional } = await leerComunicados();
     console.log('Último comunicado de la CAMe:', info);
+    console.log('Contingencia regional:', regional);
+    // Solo informa: no cambia qué autos particulares circulan ni manda avisos.
+    if (regional?.activa) {
+      const { url, ...r } = regional;
+      await guardar(RUTA_REG, { ...r, fuente: url });
+    } else if (regional || (await leer(RUTA_REG, {})).activa === undefined) {
+      await guardar(RUTA_REG, { activa: false });
+    }
     // `info.fecha` es el día al que aplica lo que dice el comunicado.
     const aplica = info?.fecha;
     if (info && aplica === manana && !(cont.fuente === 'manual' && cont.fecha === manana)) {
@@ -53,6 +63,7 @@ if (manual) {
     console.warn('No pude leer la CAMe:', e.message);
   }
 }
+if (contingenciaHoy && cont.fecha !== hoy) cont.hubo = hoy;
 await guardar(RUTA_CONT, cont);
 
 // 2) Avisos para mañana.

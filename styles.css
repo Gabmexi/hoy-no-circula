@@ -87,4 +87,9 @@ h3{font-size:15px;margin:18px 0 8px}
 
 .aviso{border-radius:16px;padding:12px 14px;margin:14px 0 0;background:#FFF3D6;border:1px solid #F0C96B;color:#5a3d00;box-shadow:var(--sombra)}
 .aviso a{font-weight:700}
+.aviso ul{margin:6px 0 8px;padding-left:20px}
+.aviso p{margin:8px 0}
+.aviso .afecta{font-weight:650}
+.aviso summary{cursor:pointer;font-weight:650}
+.aviso .dato{margin-bottom:0;font-size:13px}
 .pie{color:var(--gris);font-size:13px;margin-top:22px;text-align:center}

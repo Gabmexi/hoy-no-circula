@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reglaNormal, consultar, numeroSabado, fechaCDMX } from '../reglas.js';
+import { regionalVigente, ZONAS, reglaNormal, consultar, numeroSabado, fechaCDMX } from '../reglas.js';
 
 test('entre semana por terminación', () => {
   assert.equal(reglaNormal('2026-12-14', '1', 5).circula, false); // lunes 5 y 6
@@ -47,4 +47,13 @@ test('contingencia (ejemplo del martes 8 de diciembre de 2026)', () => {
 test('fecha en la CDMX', () => {
   assert.equal(fechaCDMX(0, new Date('2026-12-14T05:30:00Z')), '2026-12-13'); // 23:30 del 13
   assert.equal(fechaCDMX(1, new Date('2026-12-31T20:00:00Z')), '2027-01-01');
+});
+
+test('contingencia regional vigente', () => {
+  const r = { activa: true, fase: 'I', zona: 'noreste', medidas: ['oficiales'], oficiales: 'par', fecha: '2027-01-01' };
+  assert.match(regionalVigente(r, '2027-01-01').medidas[0], /placa par/);
+  assert.ok(regionalVigente(r, '2027-01-02')); // el boletín de anoche sigue valiendo
+  assert.equal(regionalVigente(r, '2027-01-03'), null); // sin boletín nuevo: dato viejo
+  assert.equal(regionalVigente({ activa: false }, '2027-01-01'), null);
+  assert.equal(ZONAS.noreste.municipios.length, 27);
 });

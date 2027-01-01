@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretar, htmlATexto, enlacesPrensa } from '../scripts/came.js';
+import { interpretar, interpretarRegional, htmlATexto, enlacesPrensa } from '../scripts/came.js';
 
 // Fragmentos con la redacción real de los boletines de la CAMe (diciembre de 2026).
 const continua20 = `<p>Comisión Ambiental de la Megalópolis | 08 de diciembre de 2026 | Comunicado</p>
@@ -55,4 +55,37 @@ test('enlaces de la lista de prensa (HTML con comillas escapadas)', () => {
     'https://www.gob.mx/comisionambiental/prensa/se-suspende-la-contingencia-zmvm-20-00',
     'https://www.gob.mx/comisionambiental/prensa/continua-la-fase-i-20-00-hrs',
   ]);
+});
+
+// Redacción reconstruida a partir de la prensa del 1 de enero de 2027 (no es el boletín literal).
+const regional = `Comisión Ambiental de la Megalópolis | 01 de enero de 2027 | Comunicado
+Se activa Contingencia Ambiental Regional por partículas PM10 para la Zona Noreste del Valle de México
+La zona comprende a la alcaldía de Gustavo A. Madero y 27 municipios.
+Se suspenden las obras de construcción y demolición. Reducir 40% las emisiones de la industria manufacturera.
+Se suspende la cocción en hornos artesanales. Prohibida la quema de materiales.
+Se restringe la circulación del 50% de los vehículos oficiales de uso administrativo de los tres órdenes de gobierno, con terminación de placa PAR.
+Evitar actividades al aire libre.`;
+const urlRegional = 'https://www.gob.mx/comisionambiental/prensa/se-activa-contingencia-ambiental-regional-por-particulas-pm10-para-la-zona-noreste-del-valle-de-mexico';
+
+test('contingencia regional: se informa y no toca la general', () => {
+  for (const url of [urlRegional, 'https://www.gob.mx/comisionambiental/prensa/comunicado-123']) {
+    const r = interpretarRegional(regional, url);
+    assert.deepEqual(r, { activa: true, fase: 'I', contaminante: 'PM10', zona: 'noreste', medidas: ['oficiales', 'industria', 'construccion', 'hornos', 'quemas', 'exterior'], oficiales: 'par', revisar: false, fecha: '2027-01-01' });
+    assert.equal(interpretar(regional, url), null);
+  }
+});
+
+test('regional que dice "Mañana ... suspender su circulación" para oficiales no restringe particulares', () => {
+  const t = regional + ' Mañana sábado 2 de enero, deberán suspender su circulación los vehículos oficiales con placa par.';
+  assert.equal(interpretar(t, urlRegional), null);
+  assert.equal(interpretarRegional(t, urlRegional).revisar, false);
+});
+
+test('la regional termina si se suspende o si pasa a todo el Valle', () => {
+  const fin = 'Comisión | 02 de enero de 2027 | Se suspende la Contingencia Ambiental Regional por partículas PM10 en la Zona Noreste del Valle de México';
+  assert.equal(interpretarRegional(fin, 'https://x/se-suspende-la-contingencia-ambiental-regional-zona-noreste').activa, false);
+  assert.equal(interpretar(fin, 'https://x/se-suspende-la-contingencia-ambiental-regional-zona-noreste'), null);
+  assert.equal(interpretarRegional(htmlATexto(continua20), urlContinua20).activa, false);
+  assert.equal(interpretarRegional(continua15, '').activa, false);
+  assert.equal(interpretarRegional('Autoridades refuerzan acciones en temporada invernal.', 'https://x/autoridades-refuerzan'), null);
 });

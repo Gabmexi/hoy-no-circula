@@ -116,6 +116,38 @@ export function consultar(fecha, holograma, digito, contingencia) {
   return { circula: true, tipo: cont ? 'contingencia' : 'normal', motivo: cont ? cont.motivo : normal.motivo, contingencia: !!cont };
 }
 
+// Contingencia regional: la CAMe la declara en una sola de las cinco zonas del Valle de México.
+// Los autos particulares quedan exentos de cualquier restricción adicional al Hoy No Circula normal.
+// Zonas y exención: Gaceta del Gobierno del Edomex, 28 de mayo de 2019, programa de contingencias (numeral X.2).
+export const ZONAS = {
+  noreste: { alcaldias: ['Gustavo A. Madero'], municipios: ['Acolman', 'Atenco', 'Axapusco', 'Chiautla', 'Chicoloapan', 'Chiconcuac', 'Chimalhuacán', 'Coacalco', 'Ecatepec', 'Hueypoxtla', 'Ixtapaluca', 'Jaltenco', 'La Paz', 'Nextlalpan', 'Nezahualcóyotl', 'Nopaltepec', 'Otumba', 'Papalotla', 'San Martín de las Pirámides', 'Tecámac', 'Temascalapa', 'Teotihuacán', 'Tepetlaoxtoc', 'Texcoco', 'Tezoyuca', 'Tonanitla', 'Zumpango'] },
+  noroeste: { alcaldias: ['Azcapotzalco', 'Miguel Hidalgo'], municipios: ['Apaxco', 'Atizapán de Zaragoza', 'Coyotepec', 'Cuautitlán', 'Cuautitlán Izcalli', 'Huehuetoca', 'Isidro Fabela', 'Jilotzingo', 'Melchor Ocampo', 'Naucalpan', 'Nicolás Romero', 'Teoloyucan', 'Tepotzotlán', 'Tequixquiac', 'Tlalnepantla', 'Tultepec', 'Tultitlán', 'Villa del Carbón'] },
+  centro: { alcaldias: ['Benito Juárez', 'Cuauhtémoc', 'Iztacalco', 'Venustiano Carranza'], municipios: [] },
+  sureste: { alcaldias: ['Iztapalapa', 'Milpa Alta', 'Tláhuac', 'Xochimilco'], municipios: ['Amecameca', 'Atlautla', 'Ayapango', 'Chalco', 'Cocotitlán', 'Ecatzingo', 'Juchitepec', 'Ozumba', 'Temamatla', 'Tenango del Aire', 'Tepetlixpa', 'Tlalmanalco', 'Valle de Chalco'] },
+  suroeste: { alcaldias: ['Álvaro Obregón', 'Coyoacán', 'Cuajimalpa', 'La Magdalena Contreras', 'Tlalpan'], municipios: ['Huixquilucan'] },
+};
+
+// Restricciones que puede traer un boletín regional. Solo se muestran las que el boletín menciona.
+export const MEDIDAS = {
+  oficiales: 'Vehículos oficiales administrativos: descansa el 50%.',
+  industria: 'Industria que emite partículas: debe bajar sus emisiones.',
+  construccion: 'Obras de construcción y demolición: suspendidas.',
+  hornos: 'Hornos artesanales de ladrillo y cerámica: suspendidos.',
+  quemas: 'Prohibido quemar materiales y residuos.',
+  exterior: 'Recomendación: evita el ejercicio y las actividades al aire libre.',
+};
+
+// Contingencia regional vigente para mostrar. `r` es data/regional.json. Devuelve null si no hay.
+// Mientras dura hay tres boletines al día: si el último es de antes de ayer, el dato ya no es confiable.
+export function regionalVigente(r, hoy) {
+  if (!r || !r.activa || !r.fecha) return null;
+  const ayer = fechaCDMX(-1, new Date(hoy + 'T18:00:00Z'));
+  if (r.fecha < ayer || r.fecha > hoy) return null;
+  const medidas = (r.medidas || []).filter(m => MEDIDAS[m]).map(m =>
+    m === 'oficiales' && r.oficiales ? `Vehículos oficiales administrativos: descansa el 50%, los de placa ${r.oficiales}.` : MEDIDAS[m]);
+  return { fase: r.fase || 'I', contaminante: r.contaminante || null, zona: r.zona || null, lugares: ZONAS[r.zona] || null, medidas, revisar: !!r.revisar, fecha: r.fecha, fuente: r.fuente || null };
+}
+
 // Tema de ntfy para una combinación.
 export const PREFIJO_TEMA = 'hncdmx-avisos';
 export function tema(holograma, digito) {

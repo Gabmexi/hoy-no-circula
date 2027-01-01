@@ -5,6 +5,8 @@ on:
     # A los :15 y :45 de 2:15 pm a 11:45 pm hora de la CDMX (UTC-6).
     # El aviso de la víspera sale en la corrida de las 8:15 pm y el recordatorio en la de las 11:15 pm.
     - cron: '15,45 0-5,20-23 * * *'
+    # De 10:15 am a 1:45 pm: boletín de las 10 am y contingencias que se activan en el día.
+    - cron: '15,45 16-19 * * *'
   workflow_dispatch:
     inputs:
       fase:

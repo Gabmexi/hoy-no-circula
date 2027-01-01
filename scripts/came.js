@@ -58,6 +58,57 @@ function fechaRestriccion(texto, fechaCom) {
   return iso(anio, mes, m[1]);
 }
 
+// ¿La contingencia es de una sola zona? Manda el nombre de la página; si no lo dice, lo primero que aparezca en el texto.
+const RE_REGIONAL = /contingencia\s+ambiental\s+(?:atmosf[eé]rica\s+)?regional|fase\s+(?:i{1,2}|1|2)\s+regional|zona\s+(?:noreste|noroeste|sureste|suroeste|centro)\s+del?\s+/i;
+const RE_GENERAL = /zona\s+metropolitana\s+del\s+valle|zmvm/i;
+function esRegional(t, slug) {
+  const s = slug.replace(/-/g, ' ');
+  if (RE_REGIONAL.test(s)) return true;
+  if (RE_GENERAL.test(s)) return false;
+  const inicio = t.slice(0, 2500);
+  const r = inicio.search(RE_REGIONAL), g = inicio.search(RE_GENERAL);
+  return r >= 0 && (g < 0 || r < g);
+}
+
+// Contingencia regional según un comunicado. Devuelve null si el comunicado no es de contingencia;
+// { activa: false } si se suspende o si es de todo el Valle (la general sustituye a la regional).
+export function interpretarRegional(texto, url = '') {
+  const t = texto.replace(/\s+/g, ' ');
+  const slug = url.split('/').pop() || '';
+  const titulo = slug.replace(/-/g, ' ');
+  const encabezado = titulo + ' ' + t.slice(0, 2500);
+  const ACTIVA = /se\s+activa|se\s+mantiene|contin[uú]a|activaci[oó]n/i;
+  const SUSPENDE = /se\s+suspende\b|suspensi[oó]n\s+de\s+la\s+(?:fase|contingencia)|se\s+levanta\b/i;
+  if (!/contingencia/i.test(titulo) && !/contingencia\s+ambiental/i.test(encabezado)) return null;
+  // El título decide; el cuerpo de un boletín activo también dice "se suspende" al hablar de obras.
+  const activa = ACTIVA.test(titulo) || (!SUSPENDE.test(titulo) && ACTIVA.test(encabezado));
+  if (!activa && !SUSPENDE.test(encabezado)) return null;
+  const fecha = fechaComunicado(t);
+  if (!activa || !esRegional(t, slug)) return { activa: false, fecha };
+  const busca = re => (titulo.match(re) || t.match(re))?.[1] ?? null;
+  const contaminante = busca(/\b(PM\s?10|PM\s?2[.,\s]?5|ozono)\b/i)?.toUpperCase().replace(/\s/g, '') ?? null;
+  const oficiales = t.match(/veh[ií]culos\s+oficiales[^;]{0,300}?\b(pares|par|nones|non|impares|impar)\b/i)?.[1].toLowerCase();
+  const MENCIONES = {
+    oficiales: /50\s*%[^.;]{0,60}veh[ií]culos\s+oficiales|veh[ií]culos\s+oficiales[^.;]{0,200}50\s*%/i,
+    industria: /industria|fuentes\s+fijas/i,
+    construccion: /demolici[oó]n/i,
+    hornos: /hornos?\s+artesanales|ladrillo/i,
+    quemas: /quema\s+de/i,
+    exterior: /aire\s+libre/i,
+  };
+  return {
+    activa: true,
+    fase: /fase[\s-]*(ii|2)\b/i.test(encabezado) ? 'II' : 'I',
+    contaminante: contaminante === 'PM25' || contaminante === 'PM2,5' ? 'PM2.5' : contaminante === 'OZONO' ? 'ozono' : contaminante,
+    zona: busca(/\b(noreste|noroeste|sureste|suroeste|centro)\b/i)?.toLowerCase() ?? null,
+    medidas: Object.keys(MENCIONES).filter(k => MENCIONES[k].test(t)),
+    oficiales: oficiales ? (oficiales.startsWith('par') ? 'par' : 'non') : null,
+    // Por norma no debe pasar; si el boletín restringe hologramas, la app pide revisarlo.
+    revisar: /suspender\s+su\s+circulaci[oó]n[\s\S]{0,400}uso\s+particular\s+con\s+holograma/i.test(t),
+    fecha,
+  };
+}
+
 // Interpreta un comunicado. `url` ayuda: el nombre de la página dice si se activa, continúa o se suspende.
 // Devuelve { estado: 'activa'|'suspende', fase, fecha (día al que aplica), h1, h0 } o null si no decide nada para mañana.
 export function interpretar(texto, url = '') {
@@ -65,6 +116,7 @@ export function interpretar(texto, url = '') {
   const slug = url.split('/').pop() || '';
   const encabezado = slug.replace(/-/g, ' ') + ' ' + t.slice(0, 2500);
   if (!/contingencia/i.test(encabezado)) return null;
+  if (esRegional(t, slug)) return null; // no cambia qué autos particulares circulan: ver interpretarRegional
   const fase = /fase[\s-]*(ii|2)\b/i.test(encabezado) ? 'II' : 'I';
   const fechaCom = fechaComunicado(t);
   if (/se\s+suspende|suspensi[oó]n\s+de\s+la\s+(fase|contingencia)|se\s+levanta/i.test(encabezado)) {
@@ -93,14 +145,20 @@ async function traer(url) {
   return r.text();
 }
 
-// Comunicado más reciente que decide qué pasa al día siguiente. Devuelve { ...interpretar, url } o null.
-export async function ultimoComunicado() {
+// Lee los comunicados recientes. `general`: el último que decide qué pasa al día siguiente ({ ...interpretar, url } o null).
+// `regional`: lo que dice el último comunicado de contingencia ({ ...interpretarRegional, url } o null).
+export async function leerComunicados() {
   const html = await traer(LISTA_PRENSA);
   const enlaces = enlacesPrensa(html);
   if (!enlaces.length) throw new Error(`No encontré comunicados en la lista de prensa de la CAMe (recibí ${html.length} caracteres)`);
+  let general = null, regional = null;
   for (const url of enlaces.slice(0, 8)) {
-    const info = interpretar(htmlATexto(await traer(url)), url);
-    if (info) return { ...info, url };
+    const texto = htmlATexto(await traer(url));
+    const g = general ? null : interpretar(texto, url);
+    const r = regional ? null : interpretarRegional(texto, url);
+    if (g) general = { ...g, url };
+    if (r) regional = { ...r, url };
+    if (general && regional) break;
   }
-  return null;
+  return { general, regional };
 }
