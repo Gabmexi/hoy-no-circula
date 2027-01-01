@@ -1,3 +1,36 @@
 {
-  "activa": false
+  "activa": true,
+  "fase": "I",
+  "fecha": "2027-01-02",
+  "h1": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "h0": [
+    3,
+    4
+  ],
+  "medidas": [
+    "foraneos",
+    "taxis",
+    "carga",
+    "gas",
+    "oficiales",
+    "industria",
+    "construccion",
+    "hornos",
+    "quemas",
+    "exterior"
+  ],
+  "oficiales": "par",
+  "fuente": "https://www.gob.mx/comisionambiental/prensa/se-activa-la-fase-i-de-contingencia-ambiental-atmosferica-por-particulas-pm10-y-pm2-5-en-la-zona-metropolitana-del-valle-de-mexico",
+  "actualizado": "2027-01-01T19:49:35.095Z"
 }

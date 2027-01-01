@@ -1,9 +1,10 @@
-import { HOLOGRAMAS, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=7';
+import { HOLOGRAMAS, regionalVigente, textoMedidas, consultar, reglaNormal, fechaCDMX, fechaLarga, tema, DIAS, CALENDARIO } from './reglas.js?v=9';
 
 const CLAVE = 'hnc-auto';
 const $ = id => document.getElementById(id);
 let auto = JSON.parse(localStorage.getItem(CLAVE) || 'null') || { digito: null, holograma: null };
 let contingencia = { activa: false };
+let regional = { activa: false };
 const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
 const listo = () => auto.digito != null && !!auto.holograma;
 
@@ -49,10 +50,35 @@ function pintarBanner() {
     $('banner').replaceChildren(el('div', { class: 'aviso' },
       el('strong', {}, `⚠️ Contingencia ambiental Fase ${c.fase || 'I'}`),
       ` para el ${fechaLarga(c.fecha)}. `,
-      c.fuente && c.fuente.startsWith('https://') ? el('a', { href: c.fuente, target: '_blank', rel: 'noopener' }, 'Ver boletín') : null));
+      el('ul', {},
+        el('li', {}, 'Holograma 2: no circula ninguno.'),
+        el('li', {}, Array.isArray(c.h1) ? `Holograma 1: ${descansan(c.h1)}` : 'Holograma 1: revisa las terminaciones en el boletín.'),
+        el('li', {}, Array.isArray(c.h0) ? `Holograma 0 y 00: ${descansan(c.h0)}` : 'Holograma 0 y 00: revisa las terminaciones en el boletín.')),
+      c.medidas?.length ? el('details', {}, el('summary', {}, 'Otras restricciones'), el('ul', {}, textoMedidas(c).map(m => el('li', {}, m)))) : null,
+      el('p', { class: 'dato' }, 'De 5:00 a 22:00 h. ', boletin(c.fuente))));
   } else {
     $('banner').replaceChildren();
   }
+  pintarRegional(hoy);
+}
+
+const descansan = ds => ds.length === 10 ? 'no circula ninguno.' : `no circulan terminación ${ds.join(', ')}.`;
+const boletin = url => url && url.startsWith('https://') ? el('a', { href: url, target: '_blank', rel: 'noopener' }, url.endsWith('/archivo/prensa') ? 'Ver boletines de la CAMe' : 'Ver boletín') : null;
+
+// Contingencia de una sola zona: se informa con sus restricciones y se aclara si le toca a tu auto.
+function pintarRegional(hoy) {
+  const r = regionalVigente(regional, hoy);
+  if (!r) { $('regional').replaceChildren(); return; }
+  const lugares = r.lugares && [...r.lugares.alcaldias, ...r.lugares.municipios];
+  $('regional').replaceChildren(el('div', { class: 'aviso' },
+    el('strong', {}, `⚠️ Contingencia regional Fase ${r.fase}${r.contaminante ? ` por ${r.contaminante}` : ''}`),
+    r.zona ? ` en la zona ${r.zona} del Valle de México.` : ' en una zona del Valle de México.',
+    el('p', { class: 'afecta' }, r.revisar
+      ? '❗ El boletín menciona autos particulares: revísalo antes de salir.'
+      : '🚗 A los autos particulares no les agrega restricciones. Aplica tu Hoy No Circula normal.'),
+    r.medidas.length ? [el('b', {}, 'Restricciones en la zona'), el('ul', {}, r.medidas.map(m => el('li', {}, m)))] : null,
+    lugares ? el('details', {}, el('summary', {}, `Dónde aplica (${lugares.length} alcaldías y municipios)`), el('p', {}, lugares.join(', ') + '.')) : null,
+    el('p', { class: 'dato' }, `Según el boletín del ${fechaLarga(r.fecha)}. `, boletin(r.fuente))));
 }
 
 function pintarEstado() {
@@ -172,10 +198,13 @@ function pintar() {
 }
 
 async function cargarContingencia() {
-  try {
-    const r = await fetch('data/contingencia.json', { cache: 'no-store' });
-    if (r.ok) contingencia = await r.json();
-  } catch { /* sin conexión: se usa la última conocida */ }
+  const traer = async (ruta, previo) => {
+    try {
+      const r = await fetch(ruta, { cache: 'no-store' });
+      return r.ok ? await r.json() : previo;
+    } catch { return previo; /* sin conexión: se usa la última conocida */ }
+  };
+  [contingencia, regional] = await Promise.all([traer('data/contingencia.json', contingencia), traer('data/regional.json', regional)]);
   pintar();
 }
 
