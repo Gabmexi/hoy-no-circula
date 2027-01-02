@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretar, interpretarRegional, htmlATexto, enlacesPrensa } from '../scripts/came.js';
+import { publicacion, faltaBoletinNoche, aplicarComunicado, interpretar, interpretarRegional, htmlATexto, enlacesPrensa } from '../scripts/came.js';
 
 // Fragmentos con la redacción real de los boletines de la CAMe (diciembre de 2026).
 const continua20 = `<p>Comisión Ambiental de la Megalópolis | 08 de diciembre de 2026 | Comunicado</p>
@@ -108,4 +108,29 @@ Restringir la circulación de todos los vehículos oficiales de uso administrati
   assert.deepEqual(r.medidas, ['foraneos', 'carga', 'oficiales']);
   assert.equal(r.oficiales, 'par');
   assert.equal(interpretarRegional(t, url).activa, false);
+});
+
+test('boletín de las 8 pm retrasado', () => {
+  const p = publicacion('<script>published_on = "2027-01-01 15:04:00 -0600";</script>');
+  assert.equal(p.fecha, '2027-01-01');
+  assert.ok(faltaBoletinNoche({ vigente: true, publicado: p }, '2027-01-01'));
+  assert.ok(!faltaBoletinNoche({ vigente: false, publicado: p }, '2027-01-01'));
+  assert.ok(!faltaBoletinNoche({ vigente: true, publicado: p }, '2027-01-02'));
+  assert.ok(!faltaBoletinNoche({ vigente: true, publicado: { fecha: '2027-01-01', hora: 20.45 } }, '2027-01-01'));
+  assert.ok(!faltaBoletinNoche(null, '2027-01-01'));
+});
+
+test('suspensión leída después de medianoche corrige lo de hoy', () => {
+  const cont = { activa: true, fase: 'I', fecha: '2027-01-02', h1: [2], h0: [3, 4], fuente: 'x' };
+  const info = { estado: 'suspende', fecha: '2027-01-02', url: 'y' };
+  const r = aplicarComunicado(cont, info, '2027-01-02', '2027-01-03');
+  assert.equal(r.activa, false);
+  assert.deepEqual(r.antes.h0, [3, 4]);
+  assert.deepEqual(aplicarComunicado(r, info, '2027-01-02', '2027-01-03').antes, r.antes); // no se pierde
+  const manual = { ...cont, fuente: 'manual' };
+  assert.equal(aplicarComunicado(manual, info, '2027-01-02', '2027-01-03'), manual);
+  const yaManana = { activa: true, fecha: '2027-01-03', fuente: 'z' };
+  assert.equal(aplicarComunicado(yaManana, info, '2027-01-02', '2027-01-03'), yaManana);
+  assert.equal(aplicarComunicado(cont, info, '2027-01-05', '2027-01-06'), cont); // comunicado viejo
+  assert.equal(aplicarComunicado(cont, info, '2027-01-01', '2027-01-02').antes, undefined); // leída la víspera
 });

@@ -5,13 +5,15 @@
 // Lo corre GitHub Actions por la tarde (ver .github/workflows/avisos.yml).
 import { readFile, writeFile } from 'node:fs/promises';
 import { consultar, fechaCDMX, horaCDMX, fechaLarga, tema } from '../reglas.js';
-import { leerComunicados } from './came.js';
+import { leerComunicados, aplicarComunicado, faltaBoletinNoche } from './came.js';
 
 const NTFY = process.env.NTFY_URL || 'https://ntfy.sh';
 const APP = process.env.APP_URL || 'https://gabmexi.github.io/hoy-no-circula/';
 const SECO = process.env.DRY_RUN === '1';
 const HORA_AVISO = Number(process.env.HORA_AVISO || 20.25); // aviso de la víspera desde las 8:15 pm (después del boletín de las 8 pm)
 const HORA_RECORDATORIO = Number(process.env.HORA_RECORDATORIO || 23); // recordatorio a las 11 pm, solo a quien no circula
+const ESPERA_BOLETIN = Number(process.env.ESPERA_BOLETIN || 21); // hasta qué hora espera el boletín de las 8 pm si hay contingencia
+const HORA_CORRECCION = 7; // las correcciones de hoy no salen de madrugada
 const RUTA_CONT = new URL('../data/contingencia.json', import.meta.url);
 const RUTA_REG = new URL('../data/regional.json', import.meta.url);
 const RUTA_EST = new URL('../data/estado.json', import.meta.url);
@@ -23,13 +25,15 @@ const lista = s => (s || '').match(/\d/g)?.map(Number) ?? null;
 const ahora = new Date();
 const hoy = fechaCDMX(0, ahora);
 const manana = fechaCDMX(1, ahora);
-const hora = horaCDMX(ahora);
+let hora = horaCDMX(ahora);
+const espera = ms => new Promise(r => setTimeout(r, ms));
 
 let cont = await leer(RUTA_CONT, { activa: false });
 // ¿Hoy hubo contingencia? Sirve para avisar si se levanta o si la CAMe tarda en confirmar.
 // `hubo` la conserva cuando una revisión de día ya guardó lo de mañana.
-const contingenciaHoy = !!(cont.activa && cont.fecha === hoy) || cont.hubo === hoy;
+let contingenciaHoy = !!(cont.activa && cont.fecha === hoy) || cont.hubo === hoy;
 let errorCAMe = null;
+let sinBoletinNoche = false;
 
 // 1) Contingencia: captura manual o lectura de la CAMe.
 const manual = (process.env.MANUAL_FASE || '').trim();
@@ -41,7 +45,16 @@ if (manual) {
   console.log('Contingencia capturada a mano:', cont);
 } else if (process.env.SIN_CAME !== '1') {
   try {
-    const { general: info, regional } = await leerComunicados();
+    let leido = await leerComunicados();
+    // El boletín de las 8 pm puede salir media hora tarde: se espera para no avisar con el de la mañana.
+    while (hora >= 20 && faltaBoletinNoche(leido.ultimo, hoy) && hora + 0.05 < ESPERA_BOLETIN) {
+      console.log(`Falta el boletín de las 8 pm (${hora.toFixed(2)}); espero 3 minutos.`);
+      await espera(180000);
+      hora = horaCDMX();
+      leido = await leerComunicados();
+    }
+    sinBoletinNoche = hora >= 20 && faltaBoletinNoche(leido.ultimo, hoy);
+    const { general: info, regional } = leido;
     console.log('Último comunicado de la CAMe:', info);
     console.log('Contingencia regional:', regional);
     // Solo informa: no cambia qué autos particulares circulan ni manda avisos.
@@ -51,13 +64,9 @@ if (manual) {
     } else if (regional || (await leer(RUTA_REG, {})).activa === undefined) {
       await guardar(RUTA_REG, { activa: false });
     }
-    // `info.fecha` es el día al que aplica lo que dice el comunicado.
-    const aplica = info?.fecha;
-    if (info && aplica === manana && !(cont.fuente === 'manual' && cont.fecha === manana)) {
-      cont = info.estado === 'activa'
-        ? { activa: true, fase: info.fase, fecha: manana, h1: info.h1, h0: info.h0, medidas: info.medidas, oficiales: info.oficiales, fuente: info.url, actualizado: ahora.toISOString() }
-        : { activa: false, fecha: manana, fuente: info.url, actualizado: ahora.toISOString() };
-    }
+    cont = aplicarComunicado(cont, info, hoy, manana, ahora);
+    // Anoche se suspendió para hoy: hoy ya no hay contingencia.
+    if (cont.fecha === hoy && !cont.activa) contingenciaHoy = false;
   } catch (e) {
     errorCAMe = e;
     console.warn('No pude leer la CAMe:', e.message);
@@ -66,7 +75,7 @@ if (manual) {
 if (contingenciaHoy && cont.fecha !== hoy) cont.hubo = hoy;
 await guardar(RUTA_CONT, cont);
 
-// 2) Avisos para mañana.
+// 2) Avisos.
 let estado = await leer(RUTA_EST, {});
 if (estado.fecha !== manana) estado = { fecha: manana, enviados: {}, recordatorios: {}, pendientes: {}, diario: {} };
 estado.recordatorios ??= {};
@@ -75,7 +84,6 @@ estado.diario ??= {};
 // La contingencia de mañana sigue sin confirmar si hoy hubo y la CAMe no ha dicho nada de mañana.
 const sinConfirmar = contingenciaHoy && cont.fecha !== manana;
 const seLevanto = contingenciaHoy && cont.fecha === manana && !cont.activa;
-const espera = ms => new Promise(r => setTimeout(r, ms));
 
 async function publicar(t, msg) {
   if (SECO) { console.log(`[prueba] ${t}: ${msg.title} | ${msg.message.replace(/\n/g, ' ')}`); return true; }
@@ -91,12 +99,30 @@ async function publicar(t, msg) {
 
 const grupos = [['h0', '0', 'Holograma 0 y 00'], ['h1', '1', 'Holograma 1'], ['h2', '2', 'Holograma 2']];
 let enviados = 0;
+
+// Corrección de hoy: se avisó que no circulaban por contingencia y la CAMe la suspendió después.
+if (cont.antes?.fecha === hoy && hora >= HORA_CORRECCION) {
+  if (hora < 20) {
+    for (const [, holo, nombre] of grupos) {
+      for (let d = 0; d <= 9; d++) {
+        if (consultar(hoy, holo, d, cont.antes).circula || !consultar(hoy, holo, d, cont).circula) continue;
+        const t = tema(holo, d);
+        const msg = { title: '✅ Corrección: hoy sí circulas', message: `${fechaLarga(hoy)}. ${nombre}, terminación ${d}.\nLa CAMe suspendió la contingencia anoche, después de nuestro aviso. Hoy aplica el Hoy No Circula normal.`, priority: 4, tags: ['car'] };
+        for (const destino of [t, `${t}-diario`]) { enviados++; await publicar(destino, msg); }
+      }
+    }
+  }
+  delete cont.antes;
+  await guardar(RUTA_CONT, cont);
+}
+
 for (const [, holo, nombre] of grupos) {
   for (let d = 0; d <= 9; d++) {
     const t = tema(holo, d);
     const r = consultar(manana, holo, d, cont);
     const quien = `${nombre}, terminación ${d}.`;
-    const noCircula = (titulo, prioridad) => ({ title: titulo, message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${quien}\n${r.motivo}`, priority: prioridad, tags: ['car'] });
+    const ojo = sinBoletinNoche && r.tipo === 'contingencia' ? '\nLa CAMe aún no publica el boletín de las 8 pm: puede cambiar.' : '';
+    const noCircula = (titulo, prioridad) => ({ title: titulo, message: `${fechaLarga(manana)}, de 5:00 a 22:00 h. ${quien}\n${r.motivo}${ojo}`, priority: prioridad, tags: ['car'] });
     const siCircula = titulo => ({ title: titulo, message: `${fechaLarga(manana)}. ${quien}\n${r.motivo}`, priority: 3, tags: ['car'] });
 
     // Tema normal.

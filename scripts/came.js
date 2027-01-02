@@ -109,7 +109,7 @@ export function interpretarRegional(texto, url = '') {
   const activa = ACTIVA.test(titulo) || (!SUSPENDE.test(titulo) && ACTIVA.test(encabezado));
   if (!activa && !SUSPENDE.test(encabezado)) return null;
   const fecha = fechaComunicado(t);
-  if (!activa || !esRegional(t, slug)) return { activa: false, fecha };
+  if (!activa || !esRegional(t, slug)) return { activa: false, suspende: !activa, fecha };
   const busca = re => (titulo.match(re) || t.match(re))?.[1] ?? null;
   const contaminante = busca(/\b(PM\s?10|PM\s?2[.,\s]?5|ozono)\b/i)?.toUpperCase().replace(/\s/g, '') ?? null;
   return {
@@ -161,20 +161,51 @@ async function traer(url) {
   return r.text();
 }
 
+// Fecha y hora (CDMX) en que gob.mx publicó la página: published_on = "2027-01-01 20:27:00 -0600".
+export function publicacion(html) {
+  const m = html.match(/published_on\s*=\s*\\?["'](\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/);
+  return m ? { fecha: m[1], hora: Number(m[2]) + Number(m[3]) / 60 } : null;
+}
+
+// ¿Hay contingencia hoy y aún no sale el boletín de las 20:00, que decide lo de mañana? Suele publicarse con retraso.
+export function faltaBoletinNoche(ultimo, hoy) {
+  return !!(ultimo?.vigente && ultimo.publicado?.fecha === hoy && ultimo.publicado.hora < 19.75);
+}
+
+// Aplica un comunicado a lo guardado en data/contingencia.json. `info.fecha` es el día al que se refiere.
+// Lo capturado a mano manda. Si cambia lo de hoy (el boletín salió después del aviso), guarda en `antes` lo que
+// se había dicho para mandar la corrección de día.
+export function aplicarComunicado(cont, info, hoy, manana, ahora = new Date()) {
+  if (!info || (cont.fuente === 'manual' && cont.fecha === info.fecha)) return cont;
+  const paraHoy = info.fecha === hoy && cont.fecha !== manana;
+  if (info.fecha !== manana && !paraHoy) return cont;
+  const nuevo = info.estado === 'activa'
+    ? { activa: true, fase: info.fase, fecha: info.fecha, h1: info.h1, h0: info.h0, medidas: info.medidas, oficiales: info.oficiales }
+    : { activa: false, fecha: info.fecha };
+  const levantada = paraHoy && cont.activa && cont.fecha === hoy && !nuevo.activa;
+  const antes = levantada ? { activa: true, fase: cont.fase, fecha: hoy, h1: cont.h1, h0: cont.h0 } : cont.antes?.fecha === hoy ? cont.antes : null;
+  return { ...nuevo, ...(antes && { antes }), ...(cont.hubo === hoy && { hubo: hoy }), fuente: info.url, actualizado: ahora.toISOString() };
+}
+
 // Lee los comunicados recientes. `general`: el último que decide qué pasa al día siguiente ({ ...interpretar, url } o null).
 // `regional`: lo que dice el último comunicado de contingencia ({ ...interpretarRegional, url } o null).
+// `ultimo`: cuándo se publicó el último de contingencia y si sigue vigente.
 export async function leerComunicados() {
   const html = await traer(LISTA_PRENSA);
   const enlaces = enlacesPrensa(html);
   if (!enlaces.length) throw new Error(`No encontré comunicados en la lista de prensa de la CAMe (recibí ${html.length} caracteres)`);
-  let general = null, regional = null;
+  let general = null, regional = null, ultimo = null;
   for (const url of enlaces.slice(0, 8)) {
-    const texto = htmlATexto(await traer(url));
+    const pagina = await traer(url);
+    const texto = htmlATexto(pagina);
     const g = general ? null : interpretar(texto, url);
     const r = regional ? null : interpretarRegional(texto, url);
     if (g) general = { ...g, url };
-    if (r) regional = { ...r, url };
+    if (r) {
+      regional = { ...r, url };
+      ultimo = { vigente: !r.suspende, publicado: publicacion(pagina) };
+    }
     if (general && regional) break;
   }
-  return { general, regional };
+  return { general, regional, ultimo };
 }
